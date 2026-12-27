@@ -1104,3 +1104,6 @@ p { line-height: 1.6; }
 .planet-escala { display: flex; align-items: center; gap: 6px; font-size: 10px; opacity: .9; }
 .planet-escala i { flex: 1; height: 6px; border-radius: 999px; background: linear-gradient(90deg,#312e81,#0284c7,#38bdf8,#2dd4bf); }
 .planet-escala i.quente { background: linear-gradient(90deg,#a3e635,#facc15,#fb923c,#dc2626); }
+.planet-modo-local { display: flex; gap: 8px; padding-top: 8px; }
+.planet-modo-local button { flex: 1; min-height: 44px; border-radius: 999px; border: 1px solid var(--hairline); background: rgba(10,25,40,.65); color: inherit; font: inherit; cursor: pointer; }
+.planet-modo-local button.selected { border-color: #22d3ee; color: #a5f3fc; box-shadow: 0 0 12px rgba(34,211,238,.45); }

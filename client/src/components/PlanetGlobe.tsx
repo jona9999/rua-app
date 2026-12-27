@@ -261,6 +261,25 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
   const [mapMode, setMapMode] = useState(false);
   const [mapZoom, setMapZoom] = useState(11);
   const [geoError, setGeoError] = useState("");
+  const [modoLocal, setModoLocal] = useState<"mundo" | "eu">("mundo");
+  const [meuPonto, setMeuPonto] = useState<GlobalWeatherPoint | null>(null);
+  const nomeMeu = useNomeLocal(meuPonto?.latitude ?? null, meuPonto?.longitude ?? null);
+  function ondeEstou() {
+    setModoLocal("eu");
+    if (!navigator.geolocation) { setGeoError("Este navegador não oferece localização."); return; }
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      const pts = grid?.points ?? [];
+      const perto = pts.reduce<GlobalWeatherPoint | null>((melhor, pt) => {
+        const d = (pt.latitude - coords.latitude) ** 2 + (pt.longitude - coords.longitude) ** 2;
+        const dm = melhor ? (melhor.latitude - coords.latitude) ** 2 + (melhor.longitude - coords.longitude) ** 2 : Infinity;
+        return d < dm ? pt : melhor;
+      }, null);
+      setMeuPonto(perto);
+      focusAt(coords.latitude, coords.longitude);
+      setAltitude(0.5);
+      globeRef.current?.pointOfView({ lat: coords.latitude, lng: coords.longitude, altitude: 0.5 }, 900);
+    }, () => setGeoError("Permita a localização para ver onde você está."), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  }
   const mapCenter = useRef({ lat: 8, lng: 0 });
   const focusRing = useMemo(() => {
     if (selectedPoint) return [{ lat: selectedPoint.latitude, lng: selectedPoint.longitude }];
@@ -491,6 +510,21 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
             <b>{weatherLayer === "heat" ? "Picos de calor agora" : "Picos de frio agora"}</b>
             <span>{grid ? `${grid.points.length} células · atualizado às ${horaLocal(grid.updatedAt)} (${rotuloFuso()}) · dado do modelo renova a cada hora` : "carregando grade global"}</span>
           </div>
+          <div className="planet-modo-local" role="tablist" aria-label="Onde ver">
+            <button role="tab" aria-selected={modoLocal === "eu"} className={modoLocal === "eu" ? "selected" : ""} onClick={ondeEstou}>📍 Onde eu estou</button>
+            <button role="tab" aria-selected={modoLocal === "mundo"} className={modoLocal === "mundo" ? "selected" : ""} onClick={() => setModoLocal("mundo")}>🌍 Mundo inteiro</button>
+          </div>
+          {modoLocal === "eu" ? (
+            <div className="planet-picos-lista">
+              {meuPonto ? (
+                <button onClick={() => { setSelectedPoint(meuPonto); globeRef.current?.pointOfView({ lat: meuPonto.latitude, lng: meuPonto.longitude, altitude: 0.5 }, 800); }}>
+                  <strong>{meuPonto.temperatureC.toFixed(1)}°C · sensação {meuPonto.apparentTemperatureC.toFixed(1)}°C</strong>
+                  <small>{nomeMeu || "identificando seu local…"}</small>
+                  <small>{oQueAcontece(meuPonto)} · vento {meuPonto.windSpeedKmh.toFixed(0)} km/h</small>
+                </button>
+              ) : <small>{geoError || "Toque em “Onde eu estou” e permita a localização."}</small>}
+            </div>
+          ) : (
           <div className="planet-picos-lista">
             {(weatherLayer === "heat" ? picos.calor : picos.frio).map((pt) => (
               <button key={`${pt.latitude}-${pt.longitude}`} onClick={() => { setSelectedPoint(pt); focusAt(pt.latitude, pt.longitude); globeRef.current?.pointOfView({ lat: pt.latitude, lng: pt.longitude, altitude: 1.1 }, 800); }}>
@@ -500,6 +534,7 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
               </button>
             ))}
           </div>
+          )}
           <div className="planet-escala"><span>-40°</span><i /><span>0°</span><i className="quente" /><span>+45°</span></div>
         </div>
       )}
