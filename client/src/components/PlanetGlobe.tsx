@@ -188,21 +188,21 @@ function vulnerabilityBand(country: GlobalVulnerabilityCountry, layer: Vulnerabi
   return score >= highThreshold ? "high" : score >= moderateThreshold ? "moderate" : "low";
 }
 
-const cacheNomes = new Map<string, string>();
+const cacheNomes: Record<string, string> = {};
 function useNomeLocal(lat: number | null, lng: number | null) {
   const [nome, setNome] = useState<string>("");
   useEffect(() => {
     if (lat == null || lng == null) { setNome(""); return; }
     const chave = `${lat.toFixed(1)},${lng.toFixed(1)}`;
-    const salvo = cacheNomes.get(chave) ?? localStorage.getItem(`rua-local-${chave}`) ?? "";
-    if (salvo) { cacheNomes.set(chave, salvo); setNome(salvo); return; }
+    const salvo = cacheNomes[chave] ?? localStorage.getItem(`rua-local-${chave}`) ?? "";
+    if (salvo) { cacheNomes[chave] = salvo; setNome(salvo); return; }
     let vivo = true;
     fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=pt`)
       .then((r) => r.json())
       .then((d) => {
         const partes = [d.city || d.locality, d.principalSubdivision, d.countryName].filter(Boolean);
         const texto = partes.length ? partes.join(", ") : (d.localityInfo?.informative?.find((i: { description?: string }) => i.description?.includes("ocean") || i.description?.includes("sea"))?.name ?? "Oceano / região sem cidade próxima");
-        cacheNomes.set(chave, texto); try { localStorage.setItem(`rua-local-${chave}`, texto); } catch { /* sem cache */ }
+        cacheNomes[chave] = texto; try { localStorage.setItem(`rua-local-${chave}`, texto); } catch { /* sem cache */ }
         if (vivo) setNome(texto);
       })
       .catch(() => { if (vivo) setNome(""); });
