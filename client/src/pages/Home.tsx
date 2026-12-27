@@ -31,6 +31,42 @@ function Panel({ title, eyebrow, children, className = "" }: { title: string; ey
   );
 }
 
+async function buscarGradeDireto(): Promise<GlobalWeatherGrid> {
+  // Direto do celular do usuário: não depende do limite de IP do servidor gratuito
+  const lats = Array.from({ length: 11 }, (_, i) => -75 + i * 15);
+  const lngs = Array.from({ length: 24 }, (_, i) => -180 + i * 15);
+  const coords = lats.flatMap((latitude) => lngs.map((longitude) => ({ latitude, longitude })));
+  const params = new URLSearchParams({
+    latitude: coords.map((c) => c.latitude).join(","),
+    longitude: coords.map((c) => c.longitude).join(","),
+    current: "temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,weather_code,cape",
+    daily: "temperature_2m_min,temperature_2m_max,apparent_temperature_max,precipitation_sum,precipitation_probability_max,weather_code,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant",
+    forecast_days: "4", timezone: "GMT", cell_selection: "nearest",
+  });
+  const r = await fetch(`https://api.open-meteo.com/v1/gfs?${params}`);
+  if (!r.ok) throw new Error("Open-Meteo direto indisponível");
+  const payload = await r.json();
+  const points = (Array.isArray(payload) ? payload : []).flatMap((item: any) => {
+    const c = item.current, d = item.daily;
+    if (!c || !d?.time?.length || !Number.isFinite(c.temperature_2m)) return [];
+    return [{
+      latitude: item.latitude, longitude: item.longitude,
+      temperatureC: c.temperature_2m, apparentTemperatureC: c.apparent_temperature,
+      windSpeedKmh: c.wind_speed_10m, windDirectionDeg: c.wind_direction_10m,
+      windGustKmh: c.wind_gusts_10m ?? 0, pressureHpa: c.pressure_msl ?? 0,
+      weatherCode: c.weather_code ?? 0, capeJkg: c.cape ?? 0, observedAt: c.time,
+      forecast: d.time.map((date: string, i: number) => ({
+        date, temperatureMinC: d.temperature_2m_min[i], temperatureMaxC: d.temperature_2m_max[i],
+        apparentMaxC: d.apparent_temperature_max[i], precipitationMm: d.precipitation_sum[i] ?? 0,
+        precipitationProbability: d.precipitation_probability_max[i] ?? 0, weatherCode: d.weather_code[i],
+        windMaxKmh: d.wind_speed_10m_max[i] ?? 0, windGustMaxKmh: d.wind_gusts_10m_max[i] ?? 0,
+        windDirectionDeg: d.wind_direction_10m_dominant[i] ?? 0,
+      })),
+    }];
+  });
+  return { source: "NOAA GFS via Open-Meteo (direto)", sourceUrl: "https://open-meteo.com/en/docs/gfs-api", resolutionDegrees: 15, updatedAt: new Date().toISOString(), points };
+}
+
 export default function Home() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -57,6 +93,14 @@ export default function Home() {
   });
   const { data: globalGrid } = useQuery<GlobalWeatherGrid>({
     queryKey: ["/api/global-weather"],
+    queryFn: async () => {
+      try {
+        const r = await fetch("/api/global-weather");
+        const grid = await r.json();
+        if (grid?.points?.length) return grid;
+      } catch { /* tenta direto */ }
+      return buscarGradeDireto();
+    },
     staleTime: 5 * 60 * 1000,
     refetchInterval: 5 * 60 * 1000,
   });
