@@ -1,0 +1,654 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Flame, LocateFixed, Map, MapPin, Minus, Pause, Play, Plus, RotateCcw, ShieldAlert, Wind, Waves, X } from "lucide-react";
+import { CloudLightning, Snowflake, Thermometer } from "lucide-react";
+import type { Post } from "@shared/schema";
+import type { ClimateOutlook } from "@shared/climate-outlook";
+import CesiumGlobeCanvas, { type CesiumGlobeHandle } from "@/components/CesiumGlobeCanvas";
+import StreetViewPanel from "@/components/StreetViewPanel";
+import FluxoElementos, { type MarinePointClient } from "@/components/FluxoElementos";
+import { useQuery } from "@tanstack/react-query";
+import GraficoSeletor from "@/components/GraficoSeletor";
+import { atualizadoAs, dataHoraLocal, horaLocal, rotuloFuso, useTempo } from "@/lib/tempo";
+import type { WeatherData } from "@/components/WeatherAlert";
+
+export interface GlobalWeatherPoint {
+  latitude: number;
+  longitude: number;
+  temperatureC: number;
+  apparentTemperatureC: number;
+  windSpeedKmh: number;
+  windDirectionDeg: number;
+  windGustKmh: number;
+  pressureHpa: number;
+  weatherCode: number;
+  capeJkg: number;
+  observedAt: string;
+  forecast: Array<{
+    date: string;
+    temperatureMinC: number;
+    temperatureMaxC: number;
+    apparentMaxC: number;
+    precipitationMm: number;
+    precipitationProbability: number;
+    weatherCode: number;
+    windMaxKmh: number;
+    windGustMaxKmh: number;
+    windDirectionDeg: number;
+  }>;
+}
+
+export interface GlobalWeatherGrid {
+  source: string;
+  sourceUrl: string;
+  resolutionDegrees: number;
+  updatedAt: string;
+  points: GlobalWeatherPoint[];
+}
+
+export type GlobalHazardKind = "cyclone" | "earthquake" | "flood" | "wildfire" | "drought" | "volcano";
+export type GlobalAlertLevel = "Green" | "Yellow" | "Orange" | "Red";
+
+export interface GlobalHazardEvent {
+  id: string;
+  kind: GlobalHazardKind;
+  name: string;
+  description: string;
+  latitude: number;
+  longitude: number;
+  alertLevel: GlobalAlertLevel;
+  source: string;
+  sourceUrl: string | null;
+  observedAt: string;
+  country: string | null;
+  severity: number | null;
+  severityText: string | null;
+  windSpeedKt?: number;
+  pressureHpa?: number;
+  movementDirectionDeg?: number;
+  movementSpeedKt?: number;
+  advisoryUrl?: string | null;
+}
+
+export interface GlobalHazards {
+  updatedAt: string;
+  sources: string[];
+  events: GlobalHazardEvent[];
+  tracks: Array<{ id: string; name: string; source: string; coordinates: Array<[number, number]> }>;
+  cones: Array<{ id: string; name: string; source: string; rings: Array<Array<[number, number]>> }>;
+}
+
+export type VulnerabilityLayer = "water" | "food" | "poverty" | "infrastructure";
+
+interface VulnerabilityMetric {
+  value: number;
+  year: number;
+}
+
+export interface GlobalVulnerabilityCountry {
+  iso3: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  water: VulnerabilityMetric | null;
+  food: VulnerabilityMetric | null;
+  poverty: VulnerabilityMetric | null;
+  infrastructure: VulnerabilityMetric | null;
+}
+
+export interface GlobalVulnerabilityData {
+  source: string;
+  sourceUrl: string;
+  updatedAt: string;
+  dataWindow: string;
+  indicators: Record<VulnerabilityLayer, { id: string; label: string; unit: string; url: string }>;
+  countries: GlobalVulnerabilityCountry[];
+}
+
+interface Props {
+  posts: Post[];
+  grid?: GlobalWeatherGrid;
+  hazards?: GlobalHazards;
+  vulnerabilities?: GlobalVulnerabilityData;
+  enso?: { period: string; anomalyC: number; phase: "el_nino_signal" | "la_nina_signal" | "neutral"; source?: string };
+  focusedWeather?: WeatherData;
+  climateOutlook?: ClimateOutlook;
+  climateOutlookLoading?: boolean;
+  climateOutlookError?: boolean;
+  onFocusChange: (location: { lat: number; lng: number }) => void;
+}
+
+export interface WindArc {
+  startLat: number;
+  startLng: number;
+  endLat: number;
+  endLng: number;
+  speed: number;
+  direction: number;
+  observedAt: string;
+  index: number;
+}
+
+interface GlobeMarkerData {
+  kind: "report" | "hazard" | "vulnerability";
+  lat: number;
+  lng: number;
+  post?: Post;
+  event?: GlobalHazardEvent;
+  country?: GlobalVulnerabilityCountry;
+}
+
+const ENSO_REGION = {
+  type: "Feature",
+  properties: { name: "Região Niño 3.4 · 5°N–5°S, 170°W–120°W" },
+  geometry: {
+    type: "Polygon",
+    coordinates: [[[-170, -5], [-120, -5], [-120, 5], [-170, 5], [-170, -5]]],
+  },
+};
+
+function colorForHeat(value: number) {
+  if (value >= 42) return "#d98657";
+  if (value >= 38) return "#e9a65f";
+  if (value >= 34) return "#efc86e";
+  if (value >= 30) return "#d9d887";
+  return "#83bcc3";
+}
+
+export type WeatherLayer = "heat" | "cold" | "storms";
+
+function isStormSignal(point: GlobalWeatherPoint) {
+  return point.weatherCode >= 95 || point.capeJkg >= 1200 || point.windGustKmh >= 75 || point.forecast.some((day, index) => index > 0 && (day.precipitationMm >= 35 || day.windGustMaxKmh >= 80 || day.weatherCode >= 95));
+}
+
+function weatherLayerColor(point: GlobalWeatherPoint, layer: WeatherLayer) {
+  if (layer === "heat") return colorForHeat(point.apparentTemperatureC);
+  if (layer === "cold") return point.temperatureC <= -10 ? "#537bb1" : point.temperatureC <= 0 ? "#65a3c8" : point.temperatureC <= 8 ? "#8cc6c5" : "#b6d7c1";
+  return point.weatherCode >= 95 || point.capeJkg >= 1200 ? "#92a8d5" : point.windGustKmh >= 75 ? "#e9ba68" : "#77aeb6";
+}
+
+function formatCoordinate(lat: number, lng: number) {
+  return `${Math.abs(lat).toFixed(1)}°${lat < 0 ? "S" : "N"}, ${Math.abs(lng).toFixed(1)}°${lng < 0 ? "W" : "E"}`;
+}
+
+function formatGfsTime(value?: string) { return atualizadoAs(value); }
+
+function apparentRisk(value: number) {
+  if (value >= 42) return { label: "Exposição térmica muito alta", className: "critical" };
+  if (value >= 38) return { label: "Exposição térmica alta", className: "high" };
+  if (value >= 34) return { label: "Calor elevado", className: "medium" };
+  return { label: "Monitoramento", className: "normal" };
+}
+
+function vulnerabilityBand(country: GlobalVulnerabilityCountry, layer: VulnerabilityLayer) {
+  const metric = country[layer];
+  if (!metric) return "low";
+  const score = layer === "food" || layer === "poverty" ? metric.value : 100 - metric.value;
+  const moderateThreshold = layer === "food" ? 5 : layer === "poverty" ? 3 : 10;
+  const highThreshold = layer === "food" ? 15 : layer === "poverty" ? 20 : 30;
+  return score >= highThreshold ? "high" : score >= moderateThreshold ? "moderate" : "low";
+}
+
+export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, enso, focusedWeather, climateOutlook, climateOutlookLoading, climateOutlookError, onFocusChange }: Props) {
+  useTempo();
+  const globeRef = useRef<CesiumGlobeHandle | null>(null);
+  const [weatherLayer, setWeatherLayer] = useState<WeatherLayer>("heat");
+  const [windEnabled, setWindEnabled] = useState(true);
+  const [windForecastStep, setWindForecastStep] = useState(0);
+  const [windPlayback, setWindPlayback] = useState(false);
+  const [fluxoModo, setFluxoModo] = useState<"vento" | "mar" | "calor" | "frio" | "tempestade">("vento");
+  const [fluxoPausado, setFluxoPausado] = useState(false);
+  const { data: marine } = useQuery<{ source: string; updatedAt: string; points: MarinePointClient[] }>({
+    queryKey: ["/api/marine"],
+    enabled: fluxoModo === "mar",
+    staleTime: 60 * 60 * 1000,
+  });
+  const [vulnerabilityLayer, setVulnerabilityLayer] = useState<VulnerabilityLayer | null>(null);
+  const [ensoEnabled, setEnsoEnabled] = useState(true);
+  const [eventsEnabled, setEventsEnabled] = useState(true);
+  const [selectedPoint, setSelectedPoint] = useState<GlobalWeatherPoint | null>(null);
+  const [selectedHazard, setSelectedHazard] = useState<GlobalHazardEvent | null>(null);
+  const [selectedCountry, setSelectedCountry] = useState<GlobalVulnerabilityCountry | null>(null);
+  // Foco inicial: Souto Soares, BA (cidade-base do projeto), não 8°N 0°E.
+  const [focus, setFocus] = useState({ lat: -12.09, lng: -41.64 });
+  const [altitude, setAltitude] = useState(1.45);
+  const [mapMode, setMapMode] = useState(false);
+  const [mapZoom, setMapZoom] = useState(11);
+  const [geoError, setGeoError] = useState("");
+  const mapCenter = useRef({ lat: 8, lng: 0 });
+  const focusRing = useMemo(() => {
+    if (selectedPoint) return [{ lat: selectedPoint.latitude, lng: selectedPoint.longitude }];
+    if (selectedHazard) return [{ lat: selectedHazard.latitude, lng: selectedHazard.longitude }];
+    return [];
+  }, [selectedHazard, selectedPoint]);
+  const weatherPoints = useMemo(() => {
+    if (!grid?.points) return [];
+    if (weatherLayer === "heat") return grid.points.filter((point) => point.apparentTemperatureC >= 30);
+    if (weatherLayer === "cold") return grid.points.filter((point) => point.temperatureC <= 8 || point.forecast.some((day, index) => index > 0 && day.temperatureMinC <= 2));
+    return grid.points.filter(isStormSignal);
+  }, [grid?.points, weatherLayer]);
+  const windArcs = useMemo<WindArc[]>(() => {
+    if (!windEnabled || !grid?.points) return [];
+    return grid.points.flatMap((point, index) => {
+      const forecast = windForecastStep > 0 ? point.forecast[windForecastStep] : undefined;
+      const speed = forecast?.windMaxKmh ?? point.windSpeedKmh;
+      const direction = forecast?.windDirectionDeg ?? point.windDirectionDeg;
+      if (index % 2 !== 0 || speed < 8 || Math.abs(point.latitude) > 78) return [];
+      const bearing = ((direction + 180) * Math.PI) / 180;
+      const length = Math.min(11, 3 + speed / 9);
+      const endLat = Math.max(-82, Math.min(82, point.latitude + Math.cos(bearing) * length));
+      const longitudeScale = Math.max(0.25, Math.cos((point.latitude * Math.PI) / 180));
+      const rawLng = point.longitude + (Math.sin(bearing) * length) / longitudeScale;
+      const endLng = ((rawLng + 540) % 360) - 180;
+      return [{
+        startLat: point.latitude,
+        startLng: point.longitude,
+        endLat,
+        endLng,
+        speed,
+        direction,
+        observedAt: forecast?.date ?? point.observedAt,
+        index,
+      }];
+    });
+  }, [grid?.points, windEnabled, windForecastStep]);
+  const convectionCells = useMemo(() => grid?.points.filter(isStormSignal).length ?? 0, [grid?.points]);
+
+  useEffect(() => {
+    function aoFocar(evento: Event) {
+      const detalhe = (evento as CustomEvent<{ lat: number; lng: number }>).detail;
+      if (!detalhe) return;
+      setFocus({ lat: detalhe.lat, lng: detalhe.lng });
+      onFocusChange({ lat: detalhe.lat, lng: detalhe.lng });
+      globeRef.current?.pointOfView({ lat: detalhe.lat, lng: detalhe.lng, altitude: 1.1 }, 900);
+    }
+    window.addEventListener("ruaFocus", aoFocar);
+    return () => window.removeEventListener("ruaFocus", aoFocar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!windPlayback) return;
+    const timer = window.setInterval(() => setWindForecastStep((step) => (step + 1) % 4), 2600);
+    return () => window.clearInterval(timer);
+  }, [windPlayback]);
+  const trackPaths = useMemo(() => hazards?.tracks.map((track) => ({
+    ...track,
+    path: track.coordinates.map(([lng, lat]) => ({ lat, lng })),
+  })) ?? [], [hazards?.tracks]);
+  const coneFeatures = useMemo(() => hazards?.cones.map((cone) => ({
+    type: "Feature",
+    properties: { layer: "cyclone-cone", label: cone.name, source: cone.source },
+    geometry: { type: "Polygon", coordinates: cone.rings },
+  })) ?? [], [hazards?.cones]);
+  const ensoFeature = { ...ENSO_REGION, properties: { ...ENSO_REGION.properties, layer: "enso", source: "NOAA CPC" } };
+  const visiblePolygons = [...(ensoEnabled ? [ensoFeature] : []), ...coneFeatures];
+  const eventMarkers = hazards?.events ?? [];
+  const vulnerabilityMarkers = useMemo(() => {
+    if (!vulnerabilityLayer) return [];
+    return (vulnerabilities?.countries ?? []).filter((country) => country[vulnerabilityLayer] != null);
+  }, [vulnerabilities?.countries, vulnerabilityLayer]);
+  // ✅ mapPosts declarado ANTES de globeMarkers
+  const mapPosts = useMemo(() => posts.filter((post) => post.lat != null && post.lng != null), [posts]);
+  const globeMarkers = useMemo<GlobeMarkerData[]>(() => [
+    ...mapPosts.map((post) => ({ kind: "report" as const, lat: post.lat!, lng: post.lng!, post })),
+    ...(eventsEnabled ? eventMarkers.map((event) => ({ kind: "hazard" as const, lat: event.latitude, lng: event.longitude, event })) : []),
+    ...vulnerabilityMarkers.map((country) => ({ kind: "vulnerability" as const, lat: country.latitude, lng: country.longitude, country })),
+  ], [eventMarkers, eventsEnabled, mapPosts, vulnerabilityMarkers]);
+  const heatForecast = useMemo(() => {
+    if (!grid?.points.length) return [];
+    return grid.points[0].forecast.slice(1, 4).map((day, forecastIndex) => {
+      const dayIndex = forecastIndex + 1;
+      const rankedPoints = [...grid.points].sort((a, b) => {
+        if (weatherLayer === "cold") return a.forecast[dayIndex].temperatureMinC - b.forecast[dayIndex].temperatureMinC;
+        if (weatherLayer === "storms") {
+          const stormScore = (point: GlobalWeatherPoint) => (point.forecast[dayIndex].weatherCode >= 95 ? 4 : point.forecast[dayIndex].weatherCode >= 80 ? 2 : 0) + (point.forecast[dayIndex].windGustMaxKmh >= 80 ? 3 : 0) + (point.forecast[dayIndex].precipitationMm >= 35 ? 2 : 0);
+          return stormScore(b) - stormScore(a);
+        }
+        return b.forecast[dayIndex].apparentMaxC - a.forecast[dayIndex].apparentMaxC;
+      });
+      return { date: day.date, topPoints: rankedPoints.slice(0, 4), dayIndex };
+    });
+  }, [grid?.points, weatherLayer]);
+
+  function focusAt(lat: number, lng: number) {
+    const next = { lat, lng };
+    setFocus(next);
+    mapCenter.current = next;
+    onFocusChange(next);
+  }
+
+  function handleZoom(view: { lat: number; lng: number; altitude: number }) {
+    const nextAltitude = Math.max(0.06, Math.min(6, view.altitude));
+    setAltitude(nextAltitude);
+    mapCenter.current = { lat: view.lat, lng: view.lng };
+  }
+
+  function adjustZoom(direction: -1 | 1) {
+    if (mapMode) {
+      const nextZoom = Math.max(2, Math.min(19, mapZoom + direction * 1.5));
+      if (direction < 0 && nextZoom <= 5) {
+        returnToPlanet();
+        return;
+      }
+      setMapZoom(nextZoom);
+      return;
+    }
+    const next = Math.max(0.14, Math.min(5.5, altitude - direction * 0.35));
+    globeRef.current?.pointOfView({ lat: focus.lat, lng: focus.lng, altitude: next }, 650);
+    setAltitude(next);
+  }
+
+  function locateUser() {
+    setGeoError("");
+    if (!navigator.geolocation) {
+      setGeoError("Este navegador não oferece localização.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        focusAt(coords.latitude, coords.longitude);
+        setMapMode(false);
+        setAltitude(0.22);
+        globeRef.current?.pointOfView({ lat: coords.latitude, lng: coords.longitude, altitude: 0.22 }, 900);
+      },
+      () => setGeoError("Permita a localização para focar sua região."),
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+    );
+  }
+
+  function returnToPlanet() {
+    setMapMode(false);
+    setSelectedPoint(null);
+    setAltitude(2.35);
+  }
+
+  const focusedRisk = focusedWeather?.forecast.reduce((highest, day) => {
+    const dayValue = day.temperatureMax ?? -Infinity;
+    const highestValue = highest?.temperatureMax ?? -Infinity;
+    return dayValue > highestValue ? day : highest;
+  }, focusedWeather.forecast[0]);
+
+  return (
+    <section className="planet-monitor" aria-label="Globo terrestre com vento, calor e sinais climáticos">
+      <header className="planet-monitor-header">
+        <div>
+          <span className="planet-kicker"><i /> MONITORAMENTO PLANETÁRIO · GFS + NOAA</span>
+          <h2>{mapMode ? "Mapa de ruas" : weatherLayer === "heat" ? "Terra · calor aparente" : weatherLayer === "cold" ? "Terra · massas de ar frio" : "Terra · tempestades e convecção"}</h2>
+        </div>
+        <div className="planet-live-state"><span>{grid ? `${grid.points.length} células globais` : "Carregando grade global"} · {hazards?.events.length ?? 0} eventos ativos</span><b>{grid ? formatGfsTime(grid.points[0]?.observedAt) : "—"}</b></div>
+      </header>
+
+      <div className="planet-layer-controls" role="group" aria-label="Camadas do globo">
+        <div className="planet-weather-modes" role="radiogroup" aria-label="Tipo de previsão no globo">
+          <button role="radio" aria-checked={weatherLayer === "heat"} className={weatherLayer === "heat" ? "selected heat" : ""} onClick={() => { setWeatherLayer("heat"); setFluxoModo("calor"); }}><Flame /> Calor</button>
+          <button role="radio" aria-checked={weatherLayer === "cold"} className={weatherLayer === "cold" ? "selected cold" : ""} onClick={() => { setWeatherLayer("cold"); setFluxoModo("frio"); }}><Snowflake /> Ar frio</button>
+          <button role="radio" aria-checked={weatherLayer === "storms"} className={weatherLayer === "storms" ? "selected storms" : ""} onClick={() => { setWeatherLayer("storms"); setFluxoModo("tempestade"); }}><CloudLightning /> Tempestades</button>
+        </div>
+        <button className={windEnabled ? "active wind" : ""} aria-pressed={windEnabled} onClick={() => { setWindEnabled((value) => !value); setFluxoModo("vento"); }}><Wind /> Ventos</button>
+        <button className={fluxoModo === "mar" ? "active wind" : ""} aria-pressed={fluxoModo === "mar"} onClick={() => setFluxoModo("mar")}><Waves /> Mar / ondas</button>
+        <button aria-pressed={fluxoPausado} onClick={() => setFluxoPausado((v) => !v)}>{fluxoPausado ? <Play /> : <Pause />} {fluxoPausado ? "Animar fluxo" : "Pausar fluxo"}</button>
+        <button className={ensoEnabled ? "active enso" : ""} aria-pressed={ensoEnabled} onClick={() => setEnsoEnabled((value) => !value)}><AlertTriangle /> El Niño / La Niña</button>
+        <button className={eventsEnabled ? "active events" : ""} aria-pressed={eventsEnabled} onClick={() => setEventsEnabled((value) => !value)}><Map /> Eventos oficiais</button>
+        <button className={vulnerabilityLayer ? "active vulnerabilities" : ""} aria-pressed={vulnerabilityLayer != null} onClick={() => { setVulnerabilityLayer((layer) => layer ? null : "water"); setSelectedCountry(null); }}><ShieldAlert /> Vulnerabilidades</button>
+        <button className="locate-button" onClick={locateUser}><LocateFixed /> Minha região</button>
+        <button onClick={() => { setFocus({ lat: -12.09, lng: -41.64 }); setAltitude(1.45); globeRef.current?.pointOfView({ lat: -12.09, lng: -41.64, altitude: 1.45 }, 800); }}><RotateCcw /> Recentrar no Brasil</button>
+        <GraficoSeletor />
+        <button onClick={() => { const el = document.querySelector(".planet-stage"); if (el && document.fullscreenElement) void document.exitFullscreen(); else void el?.requestFullscreen?.(); }}><Map /> Tela cheia</button>
+      </div>
+      {vulnerabilityLayer && (
+        <div className="planet-vulnerability-controls" role="group" aria-label="Indicador de vulnerabilidade">
+          {([["water", "Água"], ["food", "Alimentação"], ["poverty", "Pobreza"], ["infrastructure", "Energia"]] as const).map(([layer, label]) => (
+            <button key={layer} className={vulnerabilityLayer === layer ? "selected" : ""} aria-pressed={vulnerabilityLayer === layer} onClick={() => { setVulnerabilityLayer(layer); setSelectedCountry(null); }}>{label}</button>
+          ))}
+          <span>{vulnerabilities ? `${vulnerabilityMarkers.length} países com dado · Banco Mundial atualizado ${vulnerabilities.updatedAt}` : "Carregando indicadores do Banco Mundial"}</span>
+        </div>
+      )}
+      {geoError && <p className="planet-inline-error" role="status">{geoError}</p>}
+
+      <div className="planet-wind-timeline" role="group" aria-label="Linha do tempo da previsão de vento">
+        <div className="planet-wind-timeline-label"><Wind /><span>FLUXO DE VENTO</span><b>{windForecastStep === 0 ? "AGORA" : `D+${windForecastStep}`}</b></div>
+        <div className="planet-wind-timeline-steps">
+          {["Agora", "+24 h", "+48 h", "+72 h"].map((label, step) => (
+            <button key={label} className={windForecastStep === step ? "selected" : ""} aria-pressed={windForecastStep === step} onClick={() => { setWindPlayback(false); setWindForecastStep(step); }}>{label}</button>
+          ))}
+          <button className="planet-wind-play" aria-label={windPlayback ? "Pausar animação do vento" : "Reproduzir previsão do vento"} title={windPlayback ? "Pausar" : "Reproduzir previsão"} onClick={() => setWindPlayback((playing) => !playing)}>{windPlayback ? <Pause /> : <Play />}</button>
+        </div>
+        <span className="planet-wind-resolution">
+          {fluxoModo === "mar"
+            ? `Open-Meteo Marine · ondas/SST · ${marine ? `${marine.points.length} pontos · atualizado às ${horaLocal(marine.updatedAt)} (${rotuloFuso()})` : "carregando"} · correntes oceânicas ainda sem fonte`
+            : fluxoModo === "frio"
+              ? "Frente fria estimada pelo modelo GFS (heurística visual, não carta sinótica oficial)"
+              : fluxoModo === "calor"
+                ? "Domos de calor aparente GFS · sinal de modelo, não classificação oficial de onda de calor"
+                : "GFS · grade 10° · partículas advectadas pelo vento do modelo · passo diário"}
+        </span>
+      </div>
+
+      <div className={`planet-stage ${mapMode ? "street-view" : ""}`}>
+        {mapMode ? (
+          <div className="planet-street-map">
+            <StreetViewPanel lat={focus.lat} lng={focus.lng} zoom={mapZoom} />
+          </div>
+        ) : (
+          <CesiumGlobeCanvas
+            ref={globeRef}
+            posts={mapPosts}
+            weatherPoints={weatherPoints}
+            weatherLayer={weatherLayer}
+            windArcs={windArcs}
+            hazards={hazards}
+            eventsEnabled={eventsEnabled}
+            vulnerabilityCountries={vulnerabilityMarkers}
+            vulnerabilityLayer={vulnerabilityLayer}
+            ensoEnabled={ensoEnabled}
+            ensoPhase={enso?.phase}
+            initialFocus={focus}
+            initialAltitude={altitude}
+            onPointClick={(point) => {
+              setSelectedPoint(point);
+              setSelectedHazard(null);
+              setSelectedCountry(null);
+              focusAt(point.latitude, point.longitude);
+            }}
+            onHazardClick={(event) => {
+              setSelectedHazard(event);
+              setSelectedCountry(null);
+              setSelectedPoint(null);
+              focusAt(event.latitude, event.longitude);
+            }}
+            onCountryClick={(country) => {
+              setSelectedCountry(country);
+              setSelectedHazard(null);
+              setSelectedPoint(null);
+              focusAt(country.latitude, country.longitude);
+            }}
+            onGlobeClick={focusAt}
+            onZoom={handleZoom}
+          />
+        )}
+        {!mapMode && (
+          <FluxoElementos
+            modo={fluxoModo}
+            pontosVento={grid?.points ?? []}
+            passoPrevisao={windForecastStep}
+            pontosMar={marine?.points ?? []}
+            pausado={fluxoPausado}
+          />
+        )}
+
+        <div className="planet-controls">
+          <button aria-label="Aproximar" onClick={() => adjustZoom(1)}><Plus /></button>
+          <button aria-label="Afastar" onClick={() => adjustZoom(-1)}><Minus /></button>
+          {mapMode ? (
+            <button aria-label="Voltar ao planeta" title="Voltar ao globo" onClick={returnToPlanet}><RotateCcw /></button>
+          ) : (
+            <button
+              aria-label="Abrir Street View"
+              title="Abrir Street View do local focado"
+              onClick={() => {
+                setMapZoom(Math.max(12, Math.min(18, Math.round(18 - altitude * 12))));
+                setMapMode(true);
+              }}
+            ><MapPin /></button>
+          )}
+        </div>
+        {!mapMode && <div className="planet-coordinate-readout"><Map /> FOCO {formatCoordinate(focus.lat, focus.lng)} · ALTITUDE {altitude.toFixed(2)}</div>}
+      </div>
+
+      <details className="planet-legend-wrap"><summary>Legenda e fontes</summary><div className="planet-legend">
+        <span><i className="heat" /> Calor aparente GFS</span>
+        <span><i className="cold" /> Ar frio · mínimas GFS</span>
+        <span><i className="storm" /> Tempestades · WMO/CAPE/rajada</span>
+        <span><i className="wind" /> Vento GFS · direção + velocidade</span>
+        <span><i className="enso" /> Niño 3.4 · índice NOAA</span>
+        <span><i className="hazard" /> Eventos GDACS/NHC · posições ativas</span>
+        <span><i className="cone" /> Cone oficial NHC · incerteza</span>
+        <b>{grid?.source ?? "NOAA GFS / Open-Meteo"}{grid?.points.length ? ` · grade ${grid.resolutionDegrees}°` : ""}</b>
+      </div></details>
+
+      {vulnerabilityLayer && (
+        <div className="planet-vulnerability-summary" aria-live="polite">
+          <div><span className="planet-vulnerability-ramp"><i /><i /><i /></span><span>Menor</span><b>{vulnerabilities?.indicators[vulnerabilityLayer].label ?? "Indicador"}</b><span>Maior vulnerabilidade</span></div>
+          <p>Observações mais recentes por país, não uma previsão: os anos variam e muitos indicadores ainda são de 2024 ou anteriores. Anos sem dado publicado, incluindo 2027, ficam sem estimativa. Os marcadores ficam nas capitais; países sem dado aparecem sem marcador. Energia é proxy de infraestrutura (acesso à eletricidade), não mede qualidade nem continuidade do serviço.</p>
+        </div>
+      )}
+
+      <section className="planet-flow" aria-label="Fluxograma de sinais atmosféricos e limites de previsão">
+        <div className="planet-flow-heading"><span>LEITURA DE CONVECÇÃO · GFS</span><b>{convectionCells} células com sinal</b></div>
+        <div className="planet-flow-steps">
+          <div><span>01 · MODELO</span><b>CAPE + rajadas</b><small>energia e vento de superfície</small></div>
+          <i aria-hidden="true">›</i>
+          <div><span>02 · SINAL</span><b>Convecção</b><small>chuva intensa ou tempestade</small></div>
+          <i aria-hidden="true">›</i>
+          <div><span>03 · LIMITES</span><b>Tornado: não avaliado</b><small>falta cisalhamento vertical</small></div>
+          <i aria-hidden="true">·</i>
+          <div className="marine-limit"><Waves /><b>Marés: sem dado</b><small>grade não inclui modelo oceânico</small></div>
+        </div>
+      </section>
+
+      <section className="planet-forecast" aria-label="Previsão global para os próximos três dias">
+        <header><div><span>PROJEÇÃO GLOBAL · GFS</span><h3>{weatherLayer === "heat" ? "Maior sensação térmica prevista" : weatherLayer === "cold" ? "Menores mínimas previstas · sinal de ar frio" : "Maior sinal convectivo previsto"}</h3></div><b>D+1 · D+3</b></header>
+        {!grid?.points.length && !focusedWeather?.forecast?.length ? (
+          <p className="planet-data-caveat">Sem dados meteorológicos atuais. A fonte está indisponível; previsões de contingência não são exibidas como dados reais.</p>
+        ) : focusedWeather?.forecast?.length ? (
+          <div className="planet-forecast-days local">
+            {focusedWeather.forecast.slice(0, 3).map((day) => (
+              <article key={day.date} className={`forecast-${day.alertLevel}`}>
+                <span>{new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" })}</span>
+                <strong>{day.temperatureMax == null ? "—" : `${day.temperatureMax.toFixed(1)}°C`}</strong>
+                <small>{day.description} · chuva {day.precipitationProbability}%</small>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="planet-forecast-days">
+            {heatForecast.map(({ date, topPoints, dayIndex }) => {
+              const rankValue = (point: GlobalWeatherPoint) => weatherLayer === "heat"
+                ? point.forecast[dayIndex].apparentMaxC
+                : weatherLayer === "cold"
+                  ? -point.forecast[dayIndex].temperatureMinC
+                  : Math.max(point.forecast[dayIndex].weatherCode >= 95 ? 100 : 0, point.forecast[dayIndex].windGustMaxKmh, point.forecast[dayIndex].precipitationMm);
+              const selectedValue = (point: GlobalWeatherPoint) => weatherLayer === "heat"
+                ? `${point.forecast[dayIndex].apparentMaxC.toFixed(1)}°C`
+                : weatherLayer === "cold"
+                  ? `${point.forecast[dayIndex].temperatureMinC.toFixed(1)}°C`
+                  : point.forecast[dayIndex].weatherCode >= 95
+                    ? `WMO ${point.forecast[dayIndex].weatherCode}`
+                    : `${point.forecast[dayIndex].windGustMaxKmh.toFixed(0)} km/h`;
+              const hotspot = [...topPoints].sort((a, b) => rankValue(b) - rankValue(a))[0];
+              return (
+              <article key={date}>
+                <span>{new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" })}</span>
+                <strong>{hotspot ? selectedValue(hotspot) : "—"}</strong>
+                <small>{weatherLayer === "heat" ? "maior sensação térmica" : weatherLayer === "cold" ? "menor mínima do modelo" : "sinal convectivo/rajada"} · possíveis cenários</small>
+                {topPoints.slice(0, 2).map((point) => (
+                  <button key={`${date}-${point.latitude}-${point.longitude}`} onClick={() => {
+                    setSelectedPoint(point);
+                    setSelectedHazard(null);
+                    focusAt(point.latitude, point.longitude);
+                    globeRef.current?.pointOfView({ lat: point.latitude, lng: point.longitude, altitude: 1.1 }, 800);
+                  }}>{formatCoordinate(point.latitude, point.longitude)} · {selectedValue(point)}</button>
+                ))}
+              </article>
+              );
+            })}
+          </div>
+        )}
+        <p className="planet-data-caveat">Grade GFS global (~10° entre pontos). Calor/frio/tempestades são sinais de modelo, não alertas oficiais nem atribuição causal ao El Niño. Frentes são indicativas. Ciclones e cones aparecem apenas quando publicados por NHC/GDACS; o cone representa incerteza, não impacto garantido.</p>
+      </section>
+
+      <section className="climate-outlook" aria-label="Tendência climática probabilística para 30 dias">
+        <header>
+          <div><span>ENSEMBLE SAZONAL · 30 DIAS</span><h3>Tendência de temperatura e chuva</h3></div>
+          <b>{climateOutlook ? `${climateOutlook.ensembleMembers} membros` : "TENDÊNCIA, NÃO ALERTA"}</b>
+        </header>
+        {climateOutlook ? (
+          <>
+            <div className="climate-outlook-summary">
+              <div><span>Temperatura média mediana</span><b>{climateOutlook.summary.medianTemperatureC.toFixed(1)}°C</b></div>
+              <div><span>Chuva acumulada mediana</span><b>{climateOutlook.summary.medianPrecipitationMm.toFixed(1)} mm</b></div>
+              <div><span>Membros mais quentes que a normal</span><b>{climateOutlook.summary.aboveNormalTemperatureMembersPct == null ? "sem normal" : `${climateOutlook.summary.aboveNormalTemperatureMembersPct}%`}</b></div>
+              <div><span>Membros com chuva abaixo da normal</span><b>{climateOutlook.summary.belowNormalPrecipitationMembersPct == null ? "sem normal" : `${climateOutlook.summary.belowNormalPrecipitationMembersPct}%`}</b></div>
+            </div>
+            <div className="climate-outlook-periods">
+              {climateOutlook.periods.map((period) => (
+                <article key={period.startDate}>
+                  <b>{new Date(`${period.startDate}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}–{new Date(`${period.endDate}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</b>
+                  <span>{period.temperatureP10C.toFixed(1)}–{period.temperatureP90C.toFixed(1)}°C · {period.precipitationP10Mm.toFixed(1)}–{period.precipitationP90Mm.toFixed(1)} mm</span>
+                  <small>Acima da normal: {period.aboveNormalTemperatureMembersPct == null ? "—" : `${period.aboveNormalTemperatureMembersPct}%`} · chuva abaixo: {period.belowNormalPrecipitationMembersPct == null ? "—" : `${period.belowNormalPrecipitationMembersPct}%`}</small>
+                </article>
+              ))}
+            </div>
+            <p className="planet-data-caveat">
+              Frequência de membros do ensemble acima/abaixo da normal climatológica de {climateOutlook.climatologyYears || "—"} anos, não probabilidade calibrada nem previsão de desastre. Chuva abaixo da normal não confirma seca. Avisos oficiais continuam em GDACS/NHC.{" "}
+              <a href={climateOutlook.sourceUrl} target="_blank" rel="noreferrer">Projeção</a>
+              {" · "}
+              <a href={climateOutlook.climatologySourceUrl} target="_blank" rel="noreferrer">Normal histórica</a>
+            </p>
+          </>
+        ) : climateOutlookLoading ? (
+          <p className="planet-data-caveat">Carregando ensemble sazonal e normal climatológica para o ponto selecionado.</p>
+        ) : climateOutlookError ? (
+          <p className="planet-data-caveat">Não foi possível obter o ensemble de 30 dias. Nenhum dado simulado será exibido.</p>
+        ) : (
+          <p className="planet-data-caveat">Selecione um ponto no globo para carregar uma tendência climática de 30 dias. Isso não prevê a data nem o local exato de um desastre.</p>
+        )}
+      </section>
+
+      {selectedHazard && (
+        <aside className={`planet-focus-card ${selectedHazard.alertLevel === "Red" ? "critical" : selectedHazard.alertLevel === "Orange" ? "high" : "medium"}`} aria-live="polite">
+          <div><span>{selectedHazard.source} · {selectedHazard.alertLevel.toUpperCase()} · {formatCoordinate(selectedHazard.latitude, selectedHazard.longitude)}</span><h3>{selectedHazard.name}</h3></div>
+          <p>{selectedHazard.description}{selectedHazard.country ? ` · ${selectedHazard.country}` : ""}{selectedHazard.windSpeedKt == null ? "" : ` · vento ${selectedHazard.windSpeedKt} kt`}{selectedHazard.pressureHpa == null ? "" : ` · pressão ${selectedHazard.pressureHpa} hPa`}{selectedHazard.movementDirectionDeg == null ? "" : ` · deslocamento ${selectedHazard.movementDirectionDeg}° a ${selectedHazard.movementSpeedKt ?? 0} kt`}. Observado: {dataHoraLocal(selectedHazard.observedAt)} ({rotuloFuso()}).</p>
+          {selectedHazard.sourceUrl && <a href={selectedHazard.sourceUrl} target="_blank" rel="noreferrer">Abrir aviso oficial</a>}
+          <button aria-label="Fechar evento selecionado" onClick={() => setSelectedHazard(null)}><X /></button>
+          {selectedHazard.kind === "cyclone" && <div className="planet-data-caveat">A trilha e o cone vêm do NHC quando disponíveis; o cone é incerteza de trajetória, não área garantida de impacto. Em outras bacias, acompanhe os avisos GDACS/JTWC/RSMC na fonte do evento.</div>}
+        </aside>
+      )}
+      {selectedCountry && vulnerabilityLayer && selectedCountry[vulnerabilityLayer] && vulnerabilities && (
+        <aside className={`planet-focus-card ${vulnerabilityBand(selectedCountry, vulnerabilityLayer)}`} aria-live="polite">
+          <div><span>INDICADOR SOCIAL · {selectedCountry.iso3} · OBSERVAÇÃO {selectedCountry[vulnerabilityLayer]!.year}</span><h3>{selectedCountry.name}</h3></div>
+          <p><b>{selectedCountry[vulnerabilityLayer]!.value.toFixed(1)}%</b> · {vulnerabilities.indicators[vulnerabilityLayer].label.toLowerCase()} · {vulnerabilities.indicators[vulnerabilityLayer].unit}. O valor descreve o país, não a localização exata do marcador, e pode ocultar desigualdades locais.</p>
+          <p>Uso recomendado: validar a necessidade com instituições e comunidades locais antes de definir prioridades ou distribuir recursos. Este indicador apoia triagem; não substitui diagnóstico de campo.</p>
+          <a href={vulnerabilities.indicators[vulnerabilityLayer].url} target="_blank" rel="noreferrer">Fonte: Banco Mundial · série {vulnerabilities.indicators[vulnerabilityLayer].id}</a>
+          <button aria-label="Fechar país selecionado" onClick={() => setSelectedCountry(null)}><X /></button>
+        </aside>
+      )}
+      {selectedPoint && (
+        <aside className={`planet-focus-card ${apparentRisk(selectedPoint.apparentTemperatureC).className}`} aria-live="polite">
+          <div><span>FOCO SELECIONADO · {formatCoordinate(selectedPoint.latitude, selectedPoint.longitude)}</span><h3>{apparentRisk(selectedPoint.apparentTemperatureC).label}</h3></div>
+          <p>Agora: {selectedPoint.temperatureC.toFixed(1)}°C · sensação aparente {selectedPoint.apparentTemperatureC.toFixed(1)}°C · vento {selectedPoint.windSpeedKmh.toFixed(1)} km/h a {selectedPoint.windDirectionDeg.toFixed(0)}°. Validade do modelo: {dataHoraLocal(selectedPoint.observedAt)} ({rotuloFuso()}).</p>
+          <button aria-label="Fechar foco selecionado" onClick={() => setSelectedPoint(null)}><X /></button>
+          {selectedPoint.apparentTemperatureC >= 34 ? (
+            <div className="planet-vulnerable-guidance">
+              <b>Calor aparente elevado · medidas de proteção</b>
+              <span>Bebês: priorize ambiente fresco e roupa leve; nunca deixe no carro nem cubra o carrinho ao sol. Siga a rotina de alimentação orientada pelo pediatra.</span>
+              <span>Idosos e cardiopatas: reduzam esforço nos horários quentes e procurem local fresco. Não alterem remédios nem restrições de líquidos sem orientação clínica.</span>
+              <span>Confusão, desmaio, dor no peito ou falta de ar: ligue 192. A previsão não substitui alertas da Defesa Civil (199).</span>
+            </div>
+          ) : null}
+        </aside>
+      )}
+      {geoError && <span className="sr-only" role="status">{geoError}</span>}
+    </section>
+  );
+}

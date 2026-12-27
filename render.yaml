@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: rua
+    runtime: node
+    plan: free
+    buildCommand: npm ci --ignore-scripts && npm rebuild better-sqlite3 && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_USERNAMES
+        value: jonqls
+      # Ative quando tiver HTTPS no domínio final:
+      # - key: COOKIE_SECURE
+      #   value: "1"
+    # ATENÇÃO plano free: disco efêmero — banco SQLite e uploads somem em restart/deploy.
+    # Pra produção de verdade: disco persistente pago ou migrar pra Postgres + object storage.

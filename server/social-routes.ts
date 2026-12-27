@@ -1,0 +1,232 @@
+import type { Express, Request, Response } from "express";
+import { randomUUID } from "crypto";
+import { mkdirSync, writeFileSync, existsSync } from "fs";
+import path from "path";
+import { getDb } from "./db";
+import {
+  criarSessao, encerrarSessao, exigirAdmin, exigirLogin, hashSenha,
+  linhaParaUsuario, rateLimit, usuarioDaRequisicao, verificarSenha, type UsuarioSessao,
+} from "./auth";
+import { DIRETRIZES_RESUMO, moderarPublicacao } from "./moderacao";
+
+const UPLOADS = path.join(process.cwd(), "uploads");
+mkdirSync(UPLOADS, { recursive: true });
+
+const TIPOS_MIDIA: Record<string, { ext: string; tipo: "imagem" | "video"; maxMb: number; magic: (b: Buffer) => boolean }> = {
+  "image/jpeg": { ext: "jpg", tipo: "imagem", maxMb: 8, magic: (b) => b[0] === 0xff && b[1] === 0xd8 },
+  "image/png": { ext: "png", tipo: "imagem", maxMb: 8, magic: (b) => b.subarray(0, 4).toString("hex") === "89504e47" },
+  "image/webp": { ext: "webp", tipo: "imagem", maxMb: 8, magic: (b) => b.subarray(0, 4).toString() === "RIFF" && b.subarray(8, 12).toString() === "WEBP" },
+  "video/mp4": { ext: "mp4", tipo: "video", maxMb: 25, magic: (b) => b.subarray(4, 8).toString() === "ftyp" },
+  "video/webm": { ext: "webm", tipo: "video", maxMb: 25, magic: (b) => b.subarray(0, 4).toString("hex") === "1a45dfa3" },
+};
+
+function salvarMidia(base64: string, mime: string): { url: string; tipo: string; buffer: Buffer } | { erro: string } {
+  const spec = TIPOS_MIDIA[mime];
+  if (!spec) return { erro: "Formato não aceito. Use JPG, PNG, WebP, MP4 ou WebM." };
+  const buffer = Buffer.from(base64, "base64");
+  if (buffer.length > spec.maxMb * 1024 * 1024) return { erro: `Arquivo maior que ${spec.maxMb} MB.` };
+  if (buffer.length < 12 || !spec.magic(buffer)) return { erro: "Arquivo não confere com o formato declarado." };
+  const nome = `${randomUUID()}.${spec.ext}`;
+  writeFileSync(path.join(UPLOADS, nome), buffer);
+  return { url: `/uploads/${nome}`, tipo: spec.tipo, buffer };
+}
+
+function publicacaoJson(row: any) {
+  return {
+    id: row.id, itemType: "publicacao", userId: row.user_id,
+    autor: row.username, handle: row.handle, avatarUrl: row.avatar_url,
+    texto: row.texto, categoria: row.categoria, local: row.local,
+    lat: row.lat, lng: row.lng, midiaUrl: row.midia_url, midiaTipo: row.midia_tipo,
+    altText: row.alt_text, sensivel: !!row.sensivel, status: row.status,
+    motivo: row.motivo, likes: row.likes, createdAt: row.created_at,
+  };
+}
+const SELECT_PUB = `SELECT p.*, u.username, u.handle, u.avatar_url FROM publicacoes p JOIN users u ON u.id = p.user_id`;
+
+export function registerSocialRoutes(app: Express, emitir: (evento: string, dados: unknown) => void) {
+  const db = () => getDb();
+
+  app.get("/uploads/:nome", (req, res) => {
+    const nome = path.basename(req.params.nome);
+    const arquivo = path.join(UPLOADS, nome);
+    if (!existsSync(arquivo)) return res.status(404).json({ error: "Arquivo não encontrado" });
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    return res.sendFile(arquivo);
+  });
+
+  // ── Auth ────────────────────────────────────────────────
+  app.post("/api/cadastro", rateLimit(10, 15 * 60 * 1000), (req: Request, res: Response) => {
+    const { username, password, cidade, bairro } = req.body ?? {};
+    if (!username || typeof username !== "string" || username.trim().length < 2)
+      return res.status(400).json({ error: "Nome muito curto" });
+    if (!password || typeof password !== "string" || password.length < 6)
+      return res.status(400).json({ error: "Senha precisa de pelo menos 6 caracteres" });
+    if (db().prepare("SELECT id FROM users WHERE lower(username) = lower(?)").get(username.trim()))
+      return res.status(409).json({ error: "Usuário já existe" });
+    const id = randomUUID();
+    const handle = username.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9_]+/g, "_").slice(0, 24);
+    db().prepare("INSERT INTO users (id, username, password, handle, cidade, bairro) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, username.trim(), hashSenha(password), handle, cidade ?? null, bairro ?? null);
+    criarSessao(res, id);
+    const row = db().prepare("SELECT * FROM users WHERE id = ?").get(id);
+    return res.status(201).json(linhaParaUsuario(row));
+  });
+
+  app.post("/api/login", rateLimit(20, 15 * 60 * 1000), (req: Request, res: Response) => {
+    const { username, password } = req.body ?? {};
+    const row = db().prepare("SELECT * FROM users WHERE lower(username) = lower(?)").get(String(username ?? "")) as any;
+    if (!row || !verificarSenha(String(password ?? ""), row.password))
+      return res.status(401).json({ error: "Credenciais inválidas" });
+    if (row.suspenso) return res.status(403).json({ error: "Conta suspensa por violação das diretrizes" });
+    criarSessao(res, row.id);
+    return res.json(linhaParaUsuario(row));
+  });
+
+  app.post("/api/logout", (req, res) => { encerrarSessao(req, res); res.json({ ok: true }); });
+  app.get("/api/me", (req, res) => {
+    const usuario = usuarioDaRequisicao(req);
+    if (!usuario) return res.status(401).json({ error: "Não autenticado" });
+    return res.json(usuario);
+  });
+
+  // ── Perfil ──────────────────────────────────────────────
+  app.patch("/api/perfil", exigirLogin, (req: Request, res: Response) => {
+    const usuario = (req as any).usuario as UsuarioSessao;
+    const { bio, cidade, bairro, papel, handle, avatarBase64, avatarMime, capaBase64, capaMime } = req.body ?? {};
+    let avatarUrl = usuario.avatarUrl; let capaUrl = usuario.capaUrl;
+    if (avatarBase64) {
+      const r = salvarMidia(avatarBase64, avatarMime);
+      if ("erro" in r) return res.status(400).json({ error: r.erro });
+      avatarUrl = r.url;
+    }
+    if (capaBase64) {
+      const r = salvarMidia(capaBase64, capaMime);
+      if ("erro" in r) return res.status(400).json({ error: r.erro });
+      capaUrl = r.url;
+    }
+    db().prepare(`UPDATE users SET bio = ?, cidade = ?, bairro = ?, papel = ?, handle = ?, avatar_url = ?, capa_url = ? WHERE id = ?`)
+      .run(
+        String(bio ?? usuario.bio ?? "").slice(0, 280), cidade ?? usuario.cidade, bairro ?? usuario.bairro,
+        ["morador", "lideranca", "operacao"].includes(papel) ? papel : usuario.papel,
+        String(handle ?? usuario.handle ?? "").replace(/[^a-z0-9_]/gi, "").slice(0, 24) || usuario.handle,
+        avatarUrl, capaUrl, usuario.id,
+      );
+    return res.json(linhaParaUsuario(db().prepare("SELECT * FROM users WHERE id = ?").get(usuario.id)));
+  });
+
+  app.get("/api/perfil/:handle", (req, res) => {
+    const row = db().prepare("SELECT * FROM users WHERE lower(handle) = lower(?) OR lower(username) = lower(?)")
+      .get(req.params.handle, req.params.handle) as any;
+    if (!row) return res.status(404).json({ error: "Perfil não encontrado" });
+    const pubs = (db().prepare(`${SELECT_PUB} WHERE p.user_id = ? AND p.status IN ('aprovado','restrito') ORDER BY p.created_at DESC LIMIT 50`)
+      .all(row.id) as any[]).map(publicacaoJson);
+    const denuncias = db().prepare("SELECT COUNT(*) AS n FROM posts WHERE author = ?").get(row.username) as any;
+    const u = linhaParaUsuario(row);
+    return res.json({
+      perfil: { id: u.id, username: u.username, handle: u.handle, bio: u.bio, cidade: u.cidade, bairro: u.bairro, papel: u.papel, avatarUrl: u.avatarUrl, capaUrl: u.capaUrl },
+      stats: { publicacoes: pubs.length, denuncias: denuncias.n },
+      publicacoes: pubs,
+    });
+  });
+
+  app.get("/api/minhas-publicacoes", exigirLogin, (req: Request, res: Response) => {
+    const usuario = (req as any).usuario as UsuarioSessao;
+    const pubs = (db().prepare(`${SELECT_PUB} WHERE p.user_id = ? ORDER BY p.created_at DESC LIMIT 50`)
+      .all(usuario.id) as any[]).map(publicacaoJson);
+    return res.json(pubs);
+  });
+
+  // ── Publicações ─────────────────────────────────────────
+  app.post("/api/publicacoes", exigirLogin, rateLimit(30, 60 * 60 * 1000), async (req: Request, res: Response) => {
+    const usuario = (req as any).usuario as UsuarioSessao;
+    if (usuario.restritoAte && new Date(usuario.restritoAte) > new Date())
+      return res.status(403).json({ error: `Postagem pausada até ${usuario.restritoAte} por violação das diretrizes.` });
+    const { texto, categoria, local, lat, lng, altText, sensivel, midiaBase64, midiaMime } = req.body ?? {};
+    if (!texto || typeof texto !== "string" || texto.trim().length < 2)
+      return res.status(400).json({ error: "Escreva algo para publicar" });
+    if (texto.length > 2000) return res.status(400).json({ error: "Texto muito longo (máx. 2000)" });
+
+    let midia: { url: string; tipo: string; buffer: Buffer } | null = null;
+    if (midiaBase64) {
+      const r = salvarMidia(midiaBase64, midiaMime);
+      if ("erro" in r) return res.status(400).json({ error: r.erro });
+      midia = r;
+    }
+    const moderacao = await moderarPublicacao({
+      texto, sensivelAutor: !!sensivel,
+      midia: midia ? { buffer: midia.buffer, tipo: midia.tipo } : null,
+    });
+    const id = randomUUID();
+    db().prepare(`INSERT INTO publicacoes (id, user_id, texto, categoria, local, lat, lng, midia_url, midia_tipo, alt_text, sensivel, status, motivo)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, usuario.id, texto.trim(),
+        ["comunidade", "infraestrutura", "clima", "desastres", "politica"].includes(categoria) ? categoria : "comunidade",
+        local ?? null, typeof lat === "number" ? lat : null, typeof lng === "number" ? lng : null,
+        midia?.url ?? null, midia?.tipo ?? null, altText ?? null,
+        moderacao.sensivel ? 1 : 0, moderacao.status, moderacao.motivos.join("; ") || null);
+    const pub = publicacaoJson(db().prepare(`${SELECT_PUB} WHERE p.id = ?`).get(id));
+    if (moderacao.status === "aprovado" || moderacao.status === "restrito") emitir("nova_publicacao", pub);
+    return res.status(201).json({
+      ...pub,
+      aviso: moderacao.status === "em_revisao"
+        ? "Sua publicação foi para revisão por possível violação das diretrizes e ainda não está pública."
+        : moderacao.status === "restrito"
+          ? "Publicado com aviso de conteúdo sensível (borrado até a pessoa tocar para ver)."
+          : "Publicado!",
+    });
+  });
+
+  app.get("/api/publicacoes", (_req, res) => {
+    const pubs = (db().prepare(`${SELECT_PUB} WHERE p.status IN ('aprovado','restrito') ORDER BY p.created_at DESC LIMIT 50`)
+      .all() as any[]).map(publicacaoJson);
+    res.json(pubs);
+  });
+
+  app.post("/api/publicacoes/:id/denunciar", exigirLogin, (req: Request, res: Response) => {
+    const usuario = (req as any).usuario as UsuarioSessao;
+    const pub = db().prepare("SELECT * FROM publicacoes WHERE id = ?").get(req.params.id) as any;
+    if (!pub) return res.status(404).json({ error: "Publicação não encontrada" });
+    db().prepare("INSERT INTO denuncias_conteudo (id, publicacao_id, denunciante_id, motivo) VALUES (?, ?, ?, ?)")
+      .run(randomUUID(), pub.id, usuario.id, String(req.body?.motivo ?? "conteúdo inapropriado").slice(0, 200));
+    const total = (db().prepare("SELECT COUNT(*) AS n FROM denuncias_conteudo WHERE publicacao_id = ?").get(pub.id) as any).n;
+    if (total >= 3 && pub.status === "aprovado") {
+      db().prepare("UPDATE publicacoes SET status = 'em_revisao', motivo = 'múltiplas denúncias da comunidade' WHERE id = ?").run(pub.id);
+    }
+    return res.json({ ok: true, denuncias: total, emRevisao: total >= 3 });
+  });
+
+  // ── Moderação (admin) ───────────────────────────────────
+  app.get("/api/moderacao/fila", exigirLogin, exigirAdmin, (_req, res) => {
+    const fila = (db().prepare(`${SELECT_PUB} WHERE p.status IN ('em_revisao','restrito') ORDER BY p.created_at DESC LIMIT 50`)
+      .all() as any[]).map(publicacaoJson);
+    const denuncias = db().prepare(
+      `SELECT d.*, p.texto FROM denuncias_conteudo d JOIN publicacoes p ON p.id = d.publicacao_id ORDER BY d.created_at DESC LIMIT 50`,
+    ).all();
+    res.json({ fila, denuncias });
+  });
+
+  app.post("/api/moderacao/:id/:acao", exigirLogin, exigirAdmin, (req: Request, res: Response) => {
+    const admin = (req as any).usuario as UsuarioSessao;
+    const pub = db().prepare("SELECT * FROM publicacoes WHERE id = ?").get(req.params.id) as any;
+    if (!pub) return res.status(404).json({ error: "Publicação não encontrada" });
+    const acao = req.params.acao;
+    if (acao === "aprovar") db().prepare("UPDATE publicacoes SET status = 'aprovado' WHERE id = ?").run(pub.id);
+    else if (acao === "restringir") db().prepare("UPDATE publicacoes SET status = 'restrito', sensivel = 1 WHERE id = ?").run(pub.id);
+    else if (acao === "remover") {
+      db().prepare("UPDATE publicacoes SET status = 'removido' WHERE id = ?").run(pub.id);
+      const autor = db().prepare("SELECT * FROM users WHERE id = ?").get(pub.user_id) as any;
+      const strikes = (autor.strikes ?? 0) + 1;
+      const pausa = strikes >= 3 ? new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString() : autor.restrito_ate;
+      db().prepare("UPDATE users SET strikes = ?, restrito_ate = ?, suspenso = ? WHERE id = ?")
+        .run(strikes, pausa, strikes >= 5 ? 1 : autor.suspenso, pub.user_id);
+    } else return res.status(400).json({ error: "Ação inválida" });
+    db().prepare("INSERT INTO moderacao_log (id, publicacao_id, ator, acao) VALUES (?, ?, ?, ?)")
+      .run(randomUUID(), pub.id, admin.username, acao);
+    return res.json({ ok: true });
+  });
+
+  app.get("/api/health", (_req, res) => res.json({ ok: true, servico: "R.U.A.", hora: new Date().toISOString() }));
+  app.get("/api/diretrizes", (_req, res) => res.json({ diretrizes: DIRETRIZES_RESUMO }));
+}

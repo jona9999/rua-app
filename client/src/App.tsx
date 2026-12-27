@@ -1,0 +1,47 @@
+import { Switch, Route } from "wouter";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "./lib/queryClient";
+import { Toaster } from "@/components/ui/toaster";
+import Home from "@/pages/Home";
+import Cadastro from "@/pages/Cadastro";
+import Comunidade from "@/pages/Comunidade";
+import Grupos from "@/pages/Grupos";
+import Apresentacao from "@/pages/Apresentacao";
+import Guincho from "@/pages/Guincho";
+import Feed from "@/pages/Feed";
+import Perfil from "@/pages/Perfil";
+import Composer from "@/components/Composer";
+import JarvisAssistant from "@/components/JarvisAssistant";
+
+function Router() {
+  return (
+    <Switch>
+      <Route path="/" component={Home} />
+      <Route path="/cadastro" component={Cadastro} />
+      <Route path="/comunidade" component={Comunidade} />
+      <Route path="/grupos" component={Grupos} />
+      <Route path="/apresentacao" component={Apresentacao} />
+      <Route path="/guincho" component={Guincho} />
+      <Route path="/feed" component={Feed} />
+      <Route path="/perfil" component={Perfil} />
+      <Route>
+        <div className="flex items-center justify-center min-h-screen text-muted-foreground">
+          <p>Página não encontrada</p>
+        </div>
+      </Route>
+    </Switch>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Router />
+      <JarvisAssistant />
+      <Composer />
+      <Toaster />
+    </QueryClientProvider>
+  );
+}
+
+export default App;

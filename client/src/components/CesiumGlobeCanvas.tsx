@@ -1,0 +1,385 @@
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type * as Cesium from "cesium";
+import type { Post } from "@shared/schema";
+import type {
+  GlobalHazardEvent,
+  GlobalHazards,
+  GlobalVulnerabilityCountry,
+  GlobalWeatherPoint,
+  VulnerabilityLayer,
+  WeatherLayer,
+  WindArc,
+} from "@/components/PlanetGlobe";
+
+const EARTH_RADIUS_METERS = 6_378_137;
+const ESRI_IMAGERY_URL = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer";
+type CesiumLibrary = typeof import("cesium");
+
+declare global {
+  interface Window {
+    CESIUM_BASE_URL?: string;
+    Cesium?: CesiumLibrary;
+  }
+}
+
+let cesiumLoadPromise: Promise<CesiumLibrary> | null = null;
+
+function loadCesium(): Promise<CesiumLibrary> {
+  if (window.Cesium) return Promise.resolve(window.Cesium as CesiumLibrary);
+  if (cesiumLoadPromise) return cesiumLoadPromise;
+  window.CESIUM_BASE_URL = "/cesium/";
+  cesiumLoadPromise = new Promise<CesiumLibrary>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>("script[data-cesium-bundle]");
+    const script = existing ?? document.createElement("script");
+    const onLoad = () => {
+      const lib = window.Cesium as CesiumLibrary | undefined;
+      if (lib) resolve(lib);
+      else reject(new Error("Cesium carregou sem expor o objeto global"));
+    };
+    const onError = () => reject(new Error("Não foi possível carregar o bundle Cesium"));
+    script.addEventListener("load", onLoad, { once: true });
+    script.addEventListener("error", onError, { once: true });
+    if (!existing) {
+      script.src = "/cesium/Cesium.js";
+      script.async = true;
+      script.dataset.cesiumBundle = "true";
+      document.head.appendChild(script);
+    }
+  }).catch((error: unknown) => {
+    cesiumLoadPromise = null;
+    throw error;
+  });
+  return cesiumLoadPromise;
+}
+
+export interface CesiumGlobeHandle {
+  pointOfView: (view: { lat: number; lng: number; altitude: number }, duration?: number) => void;
+}
+
+interface Props {
+  posts: Post[];
+  weatherPoints: GlobalWeatherPoint[];
+  weatherLayer: WeatherLayer;
+  windArcs: WindArc[];
+  hazards?: GlobalHazards;
+  eventsEnabled: boolean;
+  vulnerabilityCountries: GlobalVulnerabilityCountry[];
+  vulnerabilityLayer: VulnerabilityLayer | null;
+  ensoEnabled: boolean;
+  ensoPhase?: "el_nino_signal" | "la_nina_signal" | "neutral";
+  initialFocus: { lat: number; lng: number };
+  initialAltitude: number;
+  onPointClick: (point: GlobalWeatherPoint) => void;
+  onHazardClick: (event: GlobalHazardEvent) => void;
+  onCountryClick: (country: GlobalVulnerabilityCountry) => void;
+  onGlobeClick: (lat: number, lng: number) => void;
+  onZoom: (view: { lat: number; lng: number; altitude: number }) => void;
+}
+
+function vulnerabilityColor(country: GlobalVulnerabilityCountry, layer: VulnerabilityLayer) {
+  const metric = country[layer];
+  if (!metric) return "#ffffff";
+  const score = layer === "food" || layer === "poverty" ? metric.value : 100 - metric.value;
+  if (score >= (layer === "food" ? 15 : layer === "poverty" ? 20 : 30)) return "#ed7667";
+  if (score >= (layer === "food" ? 5 : layer === "poverty" ? 3 : 10)) return "#e7b455";
+  return "#68cdb7";
+}
+
+function weatherColor(point: GlobalWeatherPoint, layer: WeatherLayer) {
+  if (layer === "heat") return point.apparentTemperatureC >= 38 ? "#e9a65f" : "#efc86e";
+  if (layer === "cold") return point.temperatureC <= 0 ? "#65a3c8" : "#8cc6c5";
+  return point.weatherCode >= 95 || point.capeJkg >= 1200 ? "#92a8d5" : "#e9ba68";
+}
+
+const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGlobeCanvas(props, ref) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const viewerRef = useRef<Cesium.Viewer | null>(null);
+  const cesiumRef = useRef<CesiumLibrary | null>(null);
+  const pendingViewRef = useRef<{ view: { lat: number; lng: number; altitude: number }; duration: number } | null>(null);
+  const [cesiumReady, setCesiumReady] = useState(false);
+  const [globoErro, setGloboErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+
+  useImperativeHandle(ref, () => ({
+    pointOfView(view, duration = 0) {
+      const viewer = viewerRef.current;
+      const Cesium = cesiumRef.current;
+      if (!viewer || !Cesium || viewer.isDestroyed()) {
+        pendingViewRef.current = { view, duration };
+        return;
+      }
+      const destination = Cesium.Cartesian3.fromDegrees(view.lng, view.lat, (1 + view.altitude) * EARTH_RADIUS_METERS);
+      const orientation = { heading: 0, pitch: -Math.PI / 2, roll: 0 };
+      if (duration > 0) viewer.camera.flyTo({ destination, orientation, duration: duration / 1000 });
+      else viewer.camera.setView({ destination, orientation });
+    },
+  }), []);
+
+  useEffect(() => {
+    let viewer: Cesium.Viewer | null = null;
+    let clickHandler: Cesium.ScreenSpaceEventHandler | null = null;
+    let removeMoveEnd: (() => void) | null = null;
+    let cancelled = false;
+    void loadCesium().then((Cesium) => {
+      if (cancelled || !containerRef.current) return;
+      cesiumRef.current = Cesium;
+      viewer = new Cesium.Viewer(containerRef.current, {
+        animation: false,
+        baseLayer: false,
+        baseLayerPicker: false,
+        fullscreenButton: false,
+        geocoder: false,
+        homeButton: false,
+        infoBox: false,
+        navigationHelpButton: false,
+        sceneModePicker: false,
+        selectionIndicator: false,
+        timeline: false,
+        scene3DOnly: true,
+        showRenderLoopErrors: false,
+        requestRenderMode: false,
+      });
+      viewerRef.current = viewer;
+      viewer.scene.renderError.addEventListener(() => { if (!cancelled) setGloboErro(true); });
+      viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#050d13");
+      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#256d8f");
+      viewer.scene.globe.enableLighting = false; // basemap visível em qualquer horário (lighting apagava o lado noturno)
+      if (viewer.scene.skyAtmosphere) viewer.scene.skyAtmosphere.show = true;
+      viewer.scene.globe.showGroundAtmosphere = true;
+      viewer.scene.globe.maximumScreenSpaceError = 2;
+
+      // Basemap OpenStreetMap (tiles abertos, com crédito) — mais confiável que
+      // o serviço de imagens neste ambiente; Esri fica como referência histórica.
+      // Continentes locais (NaturalEarthII do próprio Cesium): o globo nunca
+      // fica uma esfera azul vazia, mesmo sem internet pros tiles externos.
+      void Cesium.TileMapServiceImageryProvider.fromUrl(
+        Cesium.buildModuleUrl("Assets/Textures/NaturalEarthII"),
+      ).then((provider) => {
+        if (!cancelled && viewer && !viewer.isDestroyed()) {
+          const base = viewer.imageryLayers.addImageryProvider(provider);
+          base.brightness = 1.25;
+          base.contrast = 1.1;
+        }
+      }).catch(() => undefined);
+      void Promise.resolve(
+        new Cesium.UrlTemplateImageryProvider({
+          url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+          credit: "© OpenStreetMap contributors",
+          maximumLevel: 18,
+        }),
+      ).then((provider) => {
+        if (!cancelled && viewer && !viewer.isDestroyed()) {
+          const camada = viewer.imageryLayers.addImageryProvider(provider);
+          camada.brightness = 0.92;
+          camada.contrast = 1.08;
+          camada.saturation = 1.1;
+          camada.alpha = 0.88;
+        }
+      }).catch(() => {
+        if (!cancelled && viewer && !viewer.isDestroyed()) viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#173946");
+      });
+      const initial = propsRef.current;
+      viewer.camera.setView({
+        destination: Cesium.Cartesian3.fromDegrees(initial.initialFocus.lng, initial.initialFocus.lat, (1 + initial.initialAltitude) * EARTH_RADIUS_METERS),
+        orientation: { heading: 0, pitch: -Math.PI / 2, roll: 0 },
+      });
+      const cameraController = viewer.scene.screenSpaceCameraController;
+      cameraController.enableZoom = true;
+      cameraController.zoomEventTypes = [
+        Cesium.CameraEventType.WHEEL,
+        Cesium.CameraEventType.PINCH,
+        Cesium.CameraEventType.RIGHT_DRAG,
+      ];
+      const pendingView = pendingViewRef.current;
+      if (pendingView) {
+        pendingViewRef.current = null;
+        const destination = Cesium.Cartesian3.fromDegrees(
+          pendingView.view.lng,
+          pendingView.view.lat,
+          (1 + pendingView.view.altitude) * EARTH_RADIUS_METERS,
+        );
+        const orientation = { heading: 0, pitch: -Math.PI / 2, roll: 0 };
+        if (pendingView.duration > 0) {
+          viewer.camera.flyTo({ destination, orientation, duration: pendingView.duration / 1000 });
+        } else {
+          viewer.camera.setView({ destination, orientation });
+        }
+      }
+
+      clickHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+      clickHandler.setInputAction((movement: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
+        if (!viewer) return;
+        const picked = viewer.scene.pick(movement.position);
+        const entity = picked?.id instanceof Cesium.Entity ? picked.id : undefined;
+        const entityId = entity?.id ?? "";
+        const current = propsRef.current;
+        if (entityId.startsWith("country:")) {
+          const country = current.vulnerabilityCountries.find((item) => item.iso3 === entityId.slice(8));
+          if (country) current.onCountryClick(country);
+          return;
+        }
+        if (entityId.startsWith("hazard:")) {
+          const event = current.hazards?.events.find((item) => item.id === entityId.slice(7));
+          if (event) current.onHazardClick(event);
+          return;
+        }
+        if (entityId.startsWith("weather:")) {
+          const point = current.weatherPoints[Number(entityId.slice(8))];
+          if (point) current.onPointClick(point);
+          return;
+        }
+        const cartesian = viewer.camera.pickEllipsoid(movement.position, viewer.scene.globe.ellipsoid);
+        if (!cartesian) return;
+        const coordinate = Cesium.Cartographic.fromCartesian(cartesian);
+        current.onGlobeClick(Cesium.Math.toDegrees(coordinate.latitude), Cesium.Math.toDegrees(coordinate.longitude));
+      }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+      removeMoveEnd = viewer.camera.moveEnd.addEventListener(() => {
+        if (!viewer) return;
+        const current = propsRef.current;
+        const center = new Cesium.Cartesian2(viewer.canvas.clientWidth / 2, viewer.canvas.clientHeight / 2);
+        const cartesian = viewer.camera.pickEllipsoid(center, viewer.scene.globe.ellipsoid);
+        if (!cartesian) return;
+        const coordinate = Cesium.Cartographic.fromCartesian(cartesian);
+        current.onZoom({
+          lat: Cesium.Math.toDegrees(coordinate.latitude),
+          lng: Cesium.Math.toDegrees(coordinate.longitude),
+          altitude: Math.max(0.06, viewer.camera.positionCartographic.height / EARTH_RADIUS_METERS - 1),
+        });
+      });
+      setCesiumReady(true);
+    }).catch((error: unknown) => {
+      console.error("Falha ao inicializar Cesium:", error);
+      if (!cancelled) setGloboErro(true);
+    });
+
+    return () => {
+      cancelled = true;
+      removeMoveEnd?.();
+      clickHandler?.destroy();
+      if (viewer && !viewer.isDestroyed()) viewer.destroy();
+      viewerRef.current = null;
+      cesiumRef.current = null;
+    };
+  }, [tentativa]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const Cesium = cesiumRef.current;
+    if (!viewer || !Cesium || viewer.isDestroyed()) return;
+    viewer.entities.removeAll();
+
+    props.weatherPoints.forEach((point, index) => {
+      viewer.entities.add({
+        id: `weather:${index}`,
+        position: Cesium.Cartesian3.fromDegrees(point.longitude, point.latitude, 8_000),
+        point: { pixelSize: 7, color: Cesium.Color.fromCssColorString(weatherColor(point, props.weatherLayer)).withAlpha(0.78), outlineColor: Cesium.Color.WHITE.withAlpha(0.6), outlineWidth: 1 },
+      });
+    });
+
+    props.posts.forEach((post) => {
+      if (post.lat == null || post.lng == null) return;
+      const color = post.gravity === "critica" ? "#ef625e" : post.gravity === "alta" ? "#e1ad4b" : "#57c9cb";
+      viewer.entities.add({
+        id: `report:${post.id}`,
+        name: post.title,
+        position: Cesium.Cartesian3.fromDegrees(post.lng, post.lat, 7_000),
+        point: { pixelSize: 9, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 },
+      });
+    });
+
+    props.windArcs.forEach((arc) => {
+      const color = arc.speed >= 55 ? Cesium.Color.fromCssColorString("#edae68") : Cesium.Color.fromCssColorString("#63d4e5");
+      viewer.entities.add({
+        polyline: {
+          positions: Cesium.Cartesian3.fromDegreesArray([arc.startLng, arc.startLat, arc.endLng, arc.endLat]),
+          width: 2,
+          arcType: Cesium.ArcType.GEODESIC,
+          material: new Cesium.PolylineArrowMaterialProperty(color),
+        },
+      });
+    });
+
+    if (props.ensoEnabled) {
+      const ensoColor = props.ensoPhase === "el_nino_signal" ? "#f2a653" : props.ensoPhase === "la_nina_signal" ? "#4da6dc" : "#b4bec1";
+      viewer.entities.add({
+        polygon: {
+          hierarchy: Cesium.Cartesian3.fromDegreesArray([-170, -5, -120, -5, -120, 5, -170, 5]),
+          material: Cesium.Color.fromCssColorString(ensoColor).withAlpha(0.16),
+          outline: true,
+          outlineColor: Cesium.Color.fromCssColorString(ensoColor).withAlpha(0.72),
+          height: 18_000,
+        },
+      });
+    }
+
+    props.hazards?.cones.forEach((cone) => {
+      const ring = cone.rings[0];
+      if (!ring?.length) return;
+      viewer.entities.add({
+        name: cone.name,
+        polygon: {
+          hierarchy: Cesium.Cartesian3.fromDegreesArray(ring.flat()),
+          material: Cesium.Color.fromCssColorString("#efbe78").withAlpha(0.13),
+          outline: true,
+          outlineColor: Cesium.Color.fromCssColorString("#f7d7a5").withAlpha(0.85),
+          height: 20_000,
+        },
+      });
+    });
+
+    if (props.eventsEnabled) {
+      props.hazards?.tracks.forEach((track) => {
+        const positions = track.coordinates.flatMap(([lng, lat]) => [lng, lat]);
+        if (positions.length < 4) return;
+        viewer.entities.add({
+          id: `track:${track.id}`,
+          name: track.name,
+          polyline: { positions: Cesium.Cartesian3.fromDegreesArray(positions), width: 2, material: Cesium.Color.fromCssColorString("#ffe0ae") },
+        });
+      });
+      props.hazards?.events.forEach((event) => {
+        const color = event.alertLevel === "Red" ? "#ed7662" : event.alertLevel === "Orange" ? "#e9ad64" : "#6e92c4";
+        viewer.entities.add({
+          id: `hazard:${event.id}`,
+          name: `${event.name} · ${event.source}`,
+          position: Cesium.Cartesian3.fromDegrees(event.longitude, event.latitude, 18_000),
+          point: { pixelSize: event.kind === "cyclone" ? 13 : 10, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 },
+        });
+      });
+    }
+
+    if (props.vulnerabilityLayer) {
+      props.vulnerabilityCountries.forEach((country) => {
+        const metric = country[props.vulnerabilityLayer!];
+        if (!metric) return;
+        viewer.entities.add({
+          id: `country:${country.iso3}`,
+          name: `${country.name} · ${metric.value.toFixed(1)}% · ${metric.year}`,
+          position: Cesium.Cartesian3.fromDegrees(country.longitude, country.latitude, 24_000),
+          point: { pixelSize: 11, color: Cesium.Color.fromCssColorString(vulnerabilityColor(country, props.vulnerabilityLayer!)), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 },
+        });
+      });
+    }
+  }, [cesiumReady, props.eventsEnabled, props.ensoEnabled, props.ensoPhase, props.hazards, props.posts, props.vulnerabilityCountries, props.vulnerabilityLayer, props.weatherLayer, props.weatherPoints, props.windArcs]);
+
+  return (
+    <div className="cesium-globe-wrap">
+      <div ref={containerRef} className="cesium-globe-canvas" aria-label="Globo Cesium com imagens de satélite e camadas de risco" />
+      {globoErro && (
+        <div className="cesium-fallback" role="status">
+          <span aria-hidden>🌎</span>
+          <b>Globo 3D indisponível neste aparelho</b>
+          <p>Seu navegador não conseguiu desenhar o globo agora. Os dados, alertas e o feed continuam funcionando normalmente.</p>
+          <button onClick={() => { setGloboErro(false); setCesiumReady(false); setTentativa((t) => t + 1); }}>
+            Tentar de novo
+          </button>
+        </div>
+      )}
+    </div>
+  );
+});
+
+export default CesiumGlobeCanvas;

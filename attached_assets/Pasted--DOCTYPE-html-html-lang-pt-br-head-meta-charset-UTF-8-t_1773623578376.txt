@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Mulungu Viva | Smart City</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/all.min.css">
+    <style>
+        body { background: #050b18; color: #fff; font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        .glass { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(12px); border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); }
+        #map { height: 250px; border-radius: 15px; border: 2px solid #38bdf8; margin-bottom: 15px; }
+        .card-post { border-left: 5px solid #38bdf8; transition: 0.3s; margin-bottom: 20px; animation: slideIn 0.5s ease; }
+        .denuncia-critica { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+        .venda-card { border-left-color: #10b981; }
+        .nav-filter { cursor: pointer; padding: 8px 15px; border-radius: 20px; transition: 0.3s; font-size: 0.9rem; }
+        .nav-filter.active { background: #38bdf8; color: #000; font-weight: bold; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="p-3">
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-lg-3 mb-4">
+            <div class="glass p-3 mb-3 text-center">
+                <h6 class="text-info"><i class="fas fa-medal"></i> Líderes de Mulungu</h6>
+                {% for r in ranking %}
+                <div class="d-flex justify-content-between p-2 border-bottom border-secondary small">
+                    <span>{{ r.nome }}</span> <b>{{ r.pontos }} pts</b>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="glass p-3">
+                <h6 class="small">Marcar Localização do Post</h6>
+                <div id="map"></div>
+                <input type="hidden" id="lat"> <input type="hidden" id="lng">
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="glass p-4 mb-4">
+                <select id="tipo" class="form-select bg-dark text-white mb-2 border-0" onchange="checkTipo()">
+                    <option value="denuncia">⚠️ Denúncia (Buraco, Luz, etc)</option>
+                    <option value="venda">💰 Marketplace (Vender Algo)</option>
+                </select>
+                <div class="row g-2 mb-2">
+                    <div class="col"><input id="autor" class="form-control bg-dark text-white border-0" placeholder="Seu
