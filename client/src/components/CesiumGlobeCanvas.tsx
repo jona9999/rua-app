@@ -152,7 +152,12 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       if (viewer.scene.skyAtmosphere) viewer.scene.skyAtmosphere.show = false;
       viewer.scene.globe.showGroundAtmosphere = false;
       viewer.scene.fog.enabled = false;
-      viewer.scene.globe.maximumScreenSpaceError = 2;
+      viewer.scene.globe.maximumScreenSpaceError = 4;
+      viewer.resolutionScale = window.innerWidth < 760 ? 0.75 : 1;
+      viewer.scene.postProcessStages.fxaa.enabled = false;
+      if (viewer.scene.skyBox) viewer.scene.skyBox.show = false;
+      if (viewer.scene.sun) viewer.scene.sun.show = false;
+      if (viewer.scene.moon) viewer.scene.moon.show = false;
 
       // Basemap OpenStreetMap (tiles abertos, com crédito) — mais confiável que
       // o serviço de imagens neste ambiente; Esri fica como referência histórica.
@@ -182,9 +187,12 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       cameraController.enableCollisionDetection = true;
       cameraController.minimumZoomDistance = 180_000;
       cameraController.maximumZoomDistance = 28_000_000;
-      cameraController.inertiaSpin = 0.72;
-      cameraController.inertiaTranslate = 0.72;
-      cameraController.inertiaZoom = 0.72;
+      cameraController.inertiaSpin = 0.9;
+      cameraController.inertiaTranslate = 0.9;
+      cameraController.inertiaZoom = 0.85;
+      cameraController.rotateEventTypes = [Cesium.CameraEventType.LEFT_DRAG];
+      cameraController.tiltEventTypes = [Cesium.CameraEventType.PINCH, Cesium.CameraEventType.RIGHT_DRAG, { eventType: Cesium.CameraEventType.LEFT_DRAG, modifier: Cesium.KeyboardEventModifier.CTRL }];
+      cameraController.translateEventTypes = [Cesium.CameraEventType.LEFT_DRAG];
       viewer.canvas.style.touchAction = "none";
       cameraController.zoomEventTypes = [
         Cesium.CameraEventType.WHEEL,
