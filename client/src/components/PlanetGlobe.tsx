@@ -222,8 +222,7 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
   }, [selectedHazard, selectedPoint]);
   const weatherPoints = useMemo(() => {
     if (!grid?.points) return [];
-    if (weatherLayer === "heat") return grid.points.filter((point) => point.apparentTemperatureC >= 30);
-    if (weatherLayer === "cold") return grid.points.filter((point) => point.temperatureC <= 8 || point.forecast.some((day, index) => index > 0 && day.temperatureMinC <= 2));
+    if (weatherLayer === "heat" || weatherLayer === "cold") return grid.points; // planeta inteiro, sem recorte
     return grid.points.filter(isStormSignal);
   }, [grid?.points, weatherLayer]);
   const windArcs = useMemo<WindArc[]>(() => {
@@ -252,6 +251,21 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
     });
   }, [grid?.points, windEnabled, windForecastStep]);
   const convectionCells = useMemo(() => grid?.points.filter(isStormSignal).length ?? 0, [grid?.points]);
+  const picos = useMemo(() => {
+    const pts = grid?.points ?? [];
+    const separados = (ordenados: GlobalWeatherPoint[]) => {
+      const escolhidos: GlobalWeatherPoint[] = [];
+      for (const pt of ordenados) {
+        if (escolhidos.every((e) => Math.abs(e.latitude - pt.latitude) + Math.abs(e.longitude - pt.longitude) >= 30)) escolhidos.push(pt);
+        if (escolhidos.length >= 5) break;
+      }
+      return escolhidos;
+    };
+    return {
+      calor: separados([...pts].sort((a, b) => b.apparentTemperatureC - a.apparentTemperatureC)),
+      frio: separados([...pts].sort((a, b) => a.temperatureC - b.temperatureC)),
+    };
+  }, [grid?.points]);
 
   useEffect(() => {
     function aoFocar(evento: Event) {
@@ -424,6 +438,23 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
         </span>
       </div>
 
+      {(weatherLayer === "heat" || weatherLayer === "cold") && (
+        <div className="planet-picos" aria-live="polite">
+          <div className="planet-picos-head">
+            <b>{weatherLayer === "heat" ? "Picos de calor agora" : "Picos de frio agora"}</b>
+            <span>{grid ? `${grid.points.length} células · atualizado às ${horaLocal(grid.updatedAt)} (${rotuloFuso()}) · dado do modelo renova a cada hora` : "carregando grade global"}</span>
+          </div>
+          <div className="planet-picos-lista">
+            {(weatherLayer === "heat" ? picos.calor : picos.frio).map((pt) => (
+              <button key={`${pt.latitude}-${pt.longitude}`} onClick={() => { setSelectedPoint(pt); focusAt(pt.latitude, pt.longitude); globeRef.current?.pointOfView({ lat: pt.latitude, lng: pt.longitude, altitude: 1.1 }, 800); }}>
+                <strong>{(weatherLayer === "heat" ? pt.apparentTemperatureC : pt.temperatureC).toFixed(1)}°C</strong>
+                <small>{formatCoordinate(pt.latitude, pt.longitude)}</small>
+              </button>
+            ))}
+          </div>
+          <div className="planet-escala"><span>-40°</span><i /><span>0°</span><i className="quente" /><span>+45°</span></div>
+        </div>
+      )}
       <div className={`planet-stage ${mapMode ? "street-view" : ""}`}>
         {!mapMode && <div className="planet-touch-hint">Arraste pra girar · pinça pra zoom · toque num ponto</div>}
         {mapMode ? (

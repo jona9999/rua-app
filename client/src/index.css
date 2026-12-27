@@ -1096,3 +1096,11 @@ p { line-height: 1.6; }
 .planet-monitor-header, .planet-layer-controls { position: relative !important; top: auto !important; left: auto !important; right: auto !important; }
 .planet-monitor-header { margin: 10px 10px 0; }
 .planet-layer-controls { margin-top: 2px; }
+.planet-picos { margin: 0 10px 8px; padding: 10px 12px; border-radius: 18px; background: rgba(5,10,16,.72); border: 1px solid var(--hairline); backdrop-filter: blur(14px); }
+.planet-picos-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; }
+.planet-picos-head span { font-size: 11px; opacity: .8; }
+.planet-picos-lista { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0 4px; scrollbar-width: none; }
+.planet-picos-lista button { flex: 0 0 auto; min-height: 48px; padding: 6px 12px; border-radius: 14px; border: 1px solid var(--hairline); background: rgba(10,25,40,.65); color: inherit; display: grid; text-align: left; cursor: pointer; }
+.planet-escala { display: flex; align-items: center; gap: 6px; font-size: 10px; opacity: .9; }
+.planet-escala i { flex: 1; height: 6px; border-radius: 999px; background: linear-gradient(90deg,#312e81,#0284c7,#38bdf8,#2dd4bf); }
+.planet-escala i.quente { background: linear-gradient(90deg,#a3e635,#facc15,#fb923c,#dc2626); }

@@ -29,15 +29,15 @@ export interface GlobalWeatherPoint {
 export interface GlobalWeatherGrid {
   source: string;
   sourceUrl: string;
-  resolutionDegrees: 10;
+  resolutionDegrees: 15;
   updatedAt: string;
   points: GlobalWeatherPoint[];
 }
 
-const GRID_LATITUDES = Array.from({ length: 16 }, (_, index) => -75 + index * 10);
-const GRID_LONGITUDES = Array.from({ length: 36 }, (_, index) => -180 + index * 10);
+const GRID_LATITUDES = Array.from({ length: 11 }, (_, index) => -75 + index * 15);
+const GRID_LONGITUDES = Array.from({ length: 24 }, (_, index) => -180 + index * 15);
 const API_URL = "https://api.open-meteo.com/v1/gfs";
-const CACHE_MS = 6 * 60 * 60 * 1000;
+const CACHE_MS = 60 * 60 * 1000; // 264 células/hora respeita o limite gratuito do Open-Meteo
 let cached: { expiresAt: number; grid: GlobalWeatherGrid } | null = null;
 let requestInFlight: Promise<GlobalWeatherGrid> | null = null;
 
@@ -46,7 +46,7 @@ function fallbackGlobalWeatherGrid(): GlobalWeatherGrid {
   return {
     source: "Dados indisponíveis · Open-Meteo GFS",
     sourceUrl: "https://open-meteo.com/en/docs/gfs-api",
-    resolutionDegrees: 10,
+    resolutionDegrees: 15,
     updatedAt: now,
     points: [],
   };
@@ -142,7 +142,7 @@ async function loadGlobalWeather(): Promise<GlobalWeatherGrid> {
     const grid: GlobalWeatherGrid = {
       source: "NOAA GFS via Open-Meteo",
       sourceUrl: "https://open-meteo.com/en/docs/gfs-api",
-      resolutionDegrees: 10,
+      resolutionDegrees: 15,
       updatedAt: new Date().toISOString(),
       points,
     };

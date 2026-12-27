@@ -266,7 +266,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     } catch (error) {
       log(`Falha ao atualizar grade global: ${(error as Error).message}`, "weather");
     }
-  }, 6 * 60 * 60 * 1000);
+  }, 60 * 60 * 1000);
   globalWeatherTimer.unref?.();
 
   const globalHazardsTimer = setInterval(async () => {

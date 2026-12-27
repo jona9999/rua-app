@@ -57,8 +57,8 @@ export default function Home() {
   });
   const { data: globalGrid } = useQuery<GlobalWeatherGrid>({
     queryKey: ["/api/global-weather"],
-    staleTime: 6 * 60 * 60 * 1000,
-    refetchInterval: 6 * 60 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
   const { data: globalHazards } = useQuery<GlobalHazards>({
     queryKey: ["/api/global-hazards"],

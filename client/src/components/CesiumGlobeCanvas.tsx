@@ -86,9 +86,12 @@ function vulnerabilityColor(country: GlobalVulnerabilityCountry, layer: Vulnerab
 }
 
 function weatherColor(point: GlobalWeatherPoint, layer: WeatherLayer) {
-  if (layer === "heat") return point.apparentTemperatureC >= 38 ? "#e9a65f" : "#efc86e";
-  if (layer === "cold") return point.temperatureC <= 0 ? "#65a3c8" : "#8cc6c5";
-  return point.weatherCode >= 95 || point.capeJkg >= 1200 ? "#92a8d5" : "#e9ba68";
+  if (layer === "storms") return point.weatherCode >= 95 || point.capeJkg >= 1200 ? "#92a8d5" : "#e9ba68";
+  const t = layer === "heat" ? point.apparentTemperatureC : point.temperatureC;
+  if (t <= -30) return "#312e81"; if (t <= -20) return "#1d4ed8"; if (t <= -10) return "#0284c7";
+  if (t <= 0) return "#38bdf8"; if (t <= 10) return "#2dd4bf"; if (t <= 20) return "#a3e635";
+  if (t <= 28) return "#facc15"; if (t <= 34) return "#fb923c"; if (t <= 40) return "#f97316";
+  return "#dc2626";
 }
 
 const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGlobeCanvas(props, ref) {
@@ -268,12 +271,41 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     viewer.entities.removeAll();
 
     props.weatherPoints.forEach((point, index) => {
-      viewer.entities.add({
-        id: `weather:${index}`,
-        position: Cesium.Cartesian3.fromDegrees(point.longitude, point.latitude, 8_000),
-        point: { pixelSize: 7, color: Cesium.Color.fromCssColorString(weatherColor(point, props.weatherLayer)).withAlpha(0.78), outlineColor: Cesium.Color.WHITE.withAlpha(0.6), outlineWidth: 1 },
-      });
+      const cor = Cesium.Color.fromCssColorString(weatherColor(point, props.weatherLayer));
+      if (props.weatherLayer === "heat" || props.weatherLayer === "cold") {
+        // Célula de calor/frio do planeta inteiro (grade 15°), sincronizada à câmera
+        viewer.entities.add({
+          id: `weather:${index}`,
+          rectangle: {
+            coordinates: Cesium.Rectangle.fromDegrees(point.longitude - 7.5, Math.max(-85, point.latitude - 7.5), point.longitude + 7.5, Math.min(85, point.latitude + 7.5)),
+            material: cor.withAlpha(0.52),
+            height: 6_000,
+          },
+        });
+      } else {
+        viewer.entities.add({
+          id: `weather:${index}`,
+          position: Cesium.Cartesian3.fromDegrees(point.longitude, point.latitude, 8_000),
+          point: { pixelSize: 7, color: cor.withAlpha(0.85), outlineColor: Cesium.Color.WHITE.withAlpha(0.6), outlineWidth: 1 },
+        });
+      }
     });
+    if (props.weatherLayer === "heat" || props.weatherLayer === "cold") {
+      const ordenados = [...props.weatherPoints].sort((a, b) => props.weatherLayer === "heat" ? b.apparentTemperatureC - a.apparentTemperatureC : a.temperatureC - b.temperatureC);
+      const picos: GlobalWeatherPoint[] = [];
+      for (const pt of ordenados) {
+        if (picos.every((e) => Math.abs(e.latitude - pt.latitude) + Math.abs(e.longitude - pt.longitude) >= 30)) picos.push(pt);
+        if (picos.length >= 8) break;
+      }
+      picos.forEach((pt) => {
+        const valor = props.weatherLayer === "heat" ? pt.apparentTemperatureC : pt.temperatureC;
+        viewer.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(pt.longitude, pt.latitude, 30_000),
+          point: { pixelSize: 10, color: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString(weatherColor(pt, props.weatherLayer)), outlineWidth: 3 },
+          label: { text: `${valor.toFixed(0)}°C`, font: "bold 15px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -18), disableDepthTestDistance: Number.POSITIVE_INFINITY },
+        });
+      });
+    }
 
     props.posts.forEach((post) => {
       if (post.lat == null || post.lng == null) return;
