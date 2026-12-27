@@ -45,7 +45,7 @@ export interface GlobalWeatherGrid {
   points: GlobalWeatherPoint[];
 }
 
-export type GlobalHazardKind = "cyclone" | "earthquake" | "flood" | "wildfire" | "drought" | "volcano";
+export type GlobalHazardKind = "cyclone" | "earthquake" | "tsunami" | "flood" | "wildfire" | "drought" | "volcano";
 export type GlobalAlertLevel = "Green" | "Yellow" | "Orange" | "Red";
 
 export interface GlobalHazardEvent {
@@ -504,6 +504,19 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
         </span>
       </div>
 
+      <div className="planet-desastres" aria-live="polite">
+        <div className="planet-picos-head"><b>🚨 Alertas de desastres naturais</b><span>{hazards ? `${hazards.events.length} eventos ativos · ${hazards.sources.join(" · ")} · atualizado às ${horaLocal(hazards.updatedAt)} (${rotuloFuso()})` : "carregando eventos oficiais"}</span></div>
+        <div className="planet-picos-lista">
+          {(hazards?.events ?? []).slice(0, 30).map((ev) => (
+            <button key={ev.id} className={`desastre ${ev.alertLevel.toLowerCase()}`} onClick={() => { setSelectedHazard(ev); setSelectedPoint(null); focusAt(ev.latitude, ev.longitude); globeRef.current?.pointOfView({ lat: ev.latitude, lng: ev.longitude, altitude: 0.7 }, 900); }}>
+              <strong>{{ cyclone: "🌀 Ciclone", earthquake: "🌍 Terremoto", tsunami: "🌊 Tsunami/maremoto", flood: "🌧️ Enchente", wildfire: "🔥 Incêndio", drought: "☀️ Seca", volcano: "🌋 Vulcão" }[ev.kind]} · {ev.alertLevel}</strong>
+              <small>{ev.name}{ev.country ? ` · ${ev.country}` : ""}</small>
+              <small>{ev.severityText ?? ev.description} · {formatCoordinate(ev.latitude, ev.longitude)}</small>
+            </button>
+          ))}
+          {hazards && !hazards.events.length && <small>Nenhum evento ativo nas fontes oficiais agora.</small>}
+        </div>
+      </div>
       {(weatherLayer === "heat" || weatherLayer === "cold") && (
         <div className="planet-picos" aria-live="polite">
           <div className="planet-picos-head">

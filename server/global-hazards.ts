@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 import { DOMParser } from "@xmldom/xmldom";
 
-export type GlobalHazardKind = "cyclone" | "earthquake" | "flood" | "wildfire" | "drought" | "volcano";
+export type GlobalHazardKind = "cyclone" | "earthquake" | "tsunami" | "flood" | "wildfire" | "drought" | "volcano";
 export type GlobalAlertLevel = "Green" | "Yellow" | "Orange" | "Red";
 
 export interface GlobalHazardEvent {
@@ -196,8 +196,7 @@ async function fetchGdacsEvents(): Promise<GlobalHazardEvent[]> {
       const latitude = Number(coordinates?.[1]);
       const current = isCurrent(properties.iscurrent);
       const alertLevel = String(properties.alertlevel ?? "Green") as GlobalAlertLevel;
-      const relevantNonCyclone = alertLevel === "Red" || alertLevel === "Orange" || alertLevel === "Yellow";
-      if (!kind || !current || !Number.isFinite(latitude) || !Number.isFinite(longitude) || (kind !== "cyclone" && !relevantNonCyclone)) return [];
+      if (!kind || !current || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
       return [{
         id: `gdacs-${properties.eventtype}-${properties.eventid}-${properties.episodeid}`,
         kind,
@@ -219,11 +218,35 @@ async function fetchGdacsEvents(): Promise<GlobalHazardEvent[]> {
   }
 }
 
+async function fetchUsgsQuakes(): Promise<GlobalHazardEvent[]> {
+  try {
+    const r = await fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson", { signal: AbortSignal.timeout(12000) });
+    if (!r.ok) return [];
+    const data = await r.json() as { features?: Array<any> };
+    return (data.features ?? []).flatMap((f) => {
+      const [lng, lat, depth] = f.geometry?.coordinates ?? [];
+      const mag = Number(f.properties?.mag);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(mag)) return [];
+      const tsunami = f.properties?.tsunami === 1;
+      return [{
+        id: `usgs-${f.id}`, kind: tsunami ? "tsunami" as const : "earthquake" as const,
+        name: tsunami ? `Terremoto com alerta de tsunami · ${f.properties.place}` : `Terremoto · ${f.properties.place}`,
+        description: f.properties.title ?? "Terremoto registrado pelo USGS",
+        latitude: lat, longitude: lng,
+        alertLevel: (mag >= 7 ? "Red" : mag >= 6 ? "Orange" : mag >= 5 ? "Yellow" : "Green") as GlobalAlertLevel,
+        source: "USGS · terremotos M4.5+ (24h)", sourceUrl: f.properties.url ?? "https://earthquake.usgs.gov/",
+        observedAt: new Date(f.properties.time).toISOString(), country: null,
+        severity: mag, severityText: `Magnitude ${mag.toFixed(1)} · profundidade ${Number(depth ?? 0).toFixed(0)} km${tsunami ? " · TSUNAMI" : ""}`,
+      }];
+    });
+  } catch { return []; }
+}
+
 export async function fetchGlobalHazards(): Promise<GlobalHazards> {
   if (cached && cached.expiresAt > Date.now()) return cached.hazards;
   if (inFlight) return inFlight;
   inFlight = (async () => {
-    const [gdacsResult, nhcResult] = await Promise.allSettled([fetchGdacsEvents(), fetchNhcStorms()]);
+    const [gdacsResult, nhcResult, usgsResult] = await Promise.allSettled([fetchGdacsEvents(), fetchNhcStorms(), fetchUsgsQuakes()]);
     const events = gdacsResult.status === "fulfilled" ? gdacsResult.value : [];
     const nhc = nhcResult.status === "fulfilled" ? nhcResult.value : { events: [], tracks: [], cones: [] };
     const merged = [...nhc.events];
@@ -231,11 +254,16 @@ export async function fetchGlobalHazards(): Promise<GlobalHazards> {
       if (event.kind === "cyclone" && merged.some((storm) => haversineKm(storm.latitude, storm.longitude, event.latitude, event.longitude) < 250)) return;
       merged.push(event);
     });
+    (usgsResult.status === "fulfilled" ? usgsResult.value : []).forEach((event) => {
+      if (merged.some((e) => (e.kind === "earthquake" || e.kind === "tsunami") && haversineKm(e.latitude, e.longitude, event.latitude, event.longitude) < 100)) return;
+      merged.push(event);
+    });
     const hazards: GlobalHazards = {
       updatedAt: new Date().toISOString(),
       sources: [
         ...(gdacsResult.status === "fulfilled" && events.length ? ["GDACS · eventos globais ativos"] : []),
         ...(nhcResult.status === "fulfilled" && nhc.events.length ? ["NOAA NHC · posição, trilha e cone oficial"] : []),
+        ...(usgsResult.status === "fulfilled" && usgsResult.value.length ? ["USGS · terremotos e tsunami"] : []),
         ...((!events.length && !nhc.events.length) ? ["modo offline · sem dados em tempo real"] : []),
       ],
       events: merged.sort((a, b) => ({ Red: 3, Orange: 2, Yellow: 1, Green: 0 }[b.alertLevel] - ({ Red: 3, Orange: 2, Yellow: 1, Green: 0 }[a.alertLevel]))),

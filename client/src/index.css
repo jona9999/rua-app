@@ -1107,3 +1107,6 @@ p { line-height: 1.6; }
 .planet-modo-local { display: flex; gap: 8px; padding-top: 8px; }
 .planet-modo-local button { flex: 1; min-height: 44px; border-radius: 999px; border: 1px solid var(--hairline); background: rgba(10,25,40,.65); color: inherit; font: inherit; cursor: pointer; }
 .planet-modo-local button.selected { border-color: #22d3ee; color: #a5f3fc; box-shadow: 0 0 12px rgba(34,211,238,.45); }
+.planet-desastres { margin: 0 10px 8px; padding: 10px 12px; border-radius: 18px; background: rgba(30,8,12,.72); border: 1px solid rgba(248,113,113,.4); backdrop-filter: blur(14px); }
+.planet-desastres .desastre.red { border-color: #ef4444; } .planet-desastres .desastre.orange { border-color: #fb923c; }
+.planet-desastres .desastre.yellow { border-color: #facc15; } .planet-desastres .desastre.green { border-color: #34d399; }

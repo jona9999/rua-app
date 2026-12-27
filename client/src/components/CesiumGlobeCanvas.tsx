@@ -173,6 +173,9 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
         }
       }).catch(() => undefined);
       // Sem camada OSM: tiles brancos cortavam o globo e dessincronizavam a leitura. NaturalEarthII local é a base.
+      const osm = viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({ url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", credit: "© OpenStreetMap contributors", maximumLevel: 18 }));
+      osm.alpha = 0.92; osm.show = false;
+      viewer.camera.moveEnd.addEventListener(() => { if (viewer && !viewer.isDestroyed()) osm.show = viewer.camera.positionCartographic.height < 2_500_000; });
       const initial = propsRef.current;
       viewer.camera.setView({
         destination: Cesium.Cartesian3.fromDegrees(initial.initialFocus.lng, initial.initialFocus.lat, (1 + initial.initialAltitude) * EARTH_RADIUS_METERS),
@@ -326,6 +329,9 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       });
     });
 
+    [...props.windArcs].sort((a, b) => b.speed - a.speed).slice(0, 10).forEach((arc) => {
+      viewer.entities.add({ position: Cesium.Cartesian3.fromDegrees(arc.startLng, arc.startLat, 26_000), label: { text: `💨 ${arc.speed.toFixed(0)} km/h`, font: "bold 12px Inter, sans-serif", fillColor: Cesium.Color.fromCssColorString("#a5f3fc"), outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, disableDepthTestDistance: Number.POSITIVE_INFINITY } });
+    });
     props.windArcs.forEach((arc) => {
       const color = arc.speed >= 55 ? Cesium.Color.fromCssColorString("#edae68") : Cesium.Color.fromCssColorString("#63d4e5");
       viewer.entities.add({
@@ -382,7 +388,8 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
           id: `hazard:${event.id}`,
           name: `${event.name} · ${event.source}`,
           position: Cesium.Cartesian3.fromDegrees(event.longitude, event.latitude, 18_000),
-          point: { pixelSize: event.kind === "cyclone" ? 13 : 10, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 },
+          point: { pixelSize: event.kind === "cyclone" ? 16 : 13, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
+          label: { text: `${{ cyclone: "🌀", earthquake: "🌍", tsunami: "🌊", flood: "🌧️", wildfire: "🔥", drought: "☀️", volcano: "🌋" }[event.kind]} ${event.name.slice(0, 34)}${event.severityText ? `\n${event.severityText.slice(0, 42)}` : ""}`, font: "bold 13px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -24), disableDepthTestDistance: Number.POSITIVE_INFINITY },
         });
       });
     }
