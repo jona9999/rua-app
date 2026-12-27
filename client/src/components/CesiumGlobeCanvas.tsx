@@ -144,10 +144,11 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       viewerRef.current = viewer;
       viewer.scene.renderError.addEventListener(() => { if (!cancelled) setGloboErro(true); });
       viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#050d13");
-      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#256d8f");
+      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#0b2a3d");
       viewer.scene.globe.enableLighting = false; // basemap visível em qualquer horário (lighting apagava o lado noturno)
-      if (viewer.scene.skyAtmosphere) viewer.scene.skyAtmosphere.show = true;
-      viewer.scene.globe.showGroundAtmosphere = true;
+      if (viewer.scene.skyAtmosphere) viewer.scene.skyAtmosphere.show = false;
+      viewer.scene.globe.showGroundAtmosphere = false;
+      viewer.scene.fog.enabled = false;
       viewer.scene.globe.maximumScreenSpaceError = 2;
 
       // Basemap OpenStreetMap (tiles abertos, com crédito) — mais confiável que
@@ -163,23 +164,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
           base.contrast = 1.1;
         }
       }).catch(() => undefined);
-      void Promise.resolve(
-        new Cesium.UrlTemplateImageryProvider({
-          url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-          credit: "© OpenStreetMap contributors",
-          maximumLevel: 18,
-        }),
-      ).then((provider) => {
-        if (!cancelled && viewer && !viewer.isDestroyed()) {
-          const camada = viewer.imageryLayers.addImageryProvider(provider);
-          camada.brightness = 0.92;
-          camada.contrast = 1.08;
-          camada.saturation = 1.1;
-          camada.alpha = 0.88;
-        }
-      }).catch(() => {
-        if (!cancelled && viewer && !viewer.isDestroyed()) viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#173946");
-      });
+      // Sem camada OSM: tiles brancos cortavam o globo e dessincronizavam a leitura. NaturalEarthII local é a base.
       const initial = propsRef.current;
       viewer.camera.setView({
         destination: Cesium.Cartesian3.fromDegrees(initial.initialFocus.lng, initial.initialFocus.lat, (1 + initial.initialAltitude) * EARTH_RADIUS_METERS),

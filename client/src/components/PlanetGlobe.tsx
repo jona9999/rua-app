@@ -210,7 +210,7 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
   const [selectedCountry, setSelectedCountry] = useState<GlobalVulnerabilityCountry | null>(null);
   // Foco inicial: Souto Soares, BA (cidade-base do projeto), não 8°N 0°E.
   const [focus, setFocus] = useState({ lat: -12.09, lng: -41.64 });
-  const [altitude, setAltitude] = useState(1.45);
+  const [altitude, setAltitude] = useState(1.05);
   const [mapMode, setMapMode] = useState(false);
   const [mapZoom, setMapZoom] = useState(11);
   const [geoError, setGeoError] = useState("");
@@ -391,7 +391,7 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
         <button className={eventsEnabled ? "active events" : ""} aria-pressed={eventsEnabled} onClick={() => setEventsEnabled((value) => !value)}><Map /> Eventos oficiais</button>
         <button className={vulnerabilityLayer ? "active vulnerabilities" : ""} aria-pressed={vulnerabilityLayer != null} onClick={() => { setVulnerabilityLayer((layer) => layer ? null : "water"); setSelectedCountry(null); }}><ShieldAlert /> Vulnerabilidades</button>
         <button className="locate-button" onClick={locateUser}><LocateFixed /> Minha região</button>
-        <button onClick={() => { setFocus({ lat: -12.09, lng: -41.64 }); setAltitude(1.45); globeRef.current?.pointOfView({ lat: -12.09, lng: -41.64, altitude: 1.45 }, 800); }}><RotateCcw /> Recentrar no Brasil</button>
+        <button onClick={() => { setFocus({ lat: -12.09, lng: -41.64 }); setAltitude(1.05); globeRef.current?.pointOfView({ lat: -12.09, lng: -41.64, altitude: 1.05 }, 800); }}><RotateCcw /> Recentrar no Brasil</button>
         <GraficoSeletor />
         <button onClick={() => { const el = document.querySelector(".planet-stage"); if (el && document.fullscreenElement) void document.exitFullscreen(); else void el?.requestFullscreen?.(); }}><Map /> Tela cheia</button>
       </div>
@@ -467,15 +467,7 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
             onZoom={handleZoom}
           />
         )}
-        {!mapMode && (
-          <FluxoElementos
-            modo={fluxoModo}
-            pontosVento={grid?.points ?? []}
-            passoPrevisao={windForecastStep}
-            pontosMar={marine?.points ?? []}
-            pausado={fluxoPausado}
-          />
-        )}
+        {/* Fluxo 2D removido: partículas equirretangulares não acompanhavam a câmera Cesium (dessincronia no toque). Ventos seguem como arcos Cesium sincronizados. */}
 
         <div className="planet-controls">
           <button aria-label="Aproximar" onClick={() => adjustZoom(1)}><Plus /></button>

@@ -1072,3 +1072,27 @@ p { line-height: 1.6; }
   .planet-touch-hint { top: 10px; left: 10px; }
 }
 @media (hover: hover) and (pointer: fine) { .planet-touch-hint { display: none; } }
+
+/* Globo organizado mobile + toque sincronizado */
+.planet-stage { height: min(72svh, 640px) !important; min-height: 420px; border-radius: 24px; margin: 10px; width: calc(100% - 20px); }
+.cesium-globe-canvas, .cesium-globe-canvas .cesium-viewer, .cesium-globe-canvas .cesium-widget, .cesium-globe-canvas canvas { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
+.planet-controls { right: 12px !important; bottom: 52px !important; gap: 8px !important; }
+.planet-coordinate-readout { left: 12px !important; bottom: 12px !important; max-width: calc(100% - 84px); }
+.cesium-globe-canvas .cesium-viewer-bottom { right: 12px !important; bottom: 12px !important; }
+.planet-layer-controls { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; padding: 8px 10px; }
+.planet-layer-controls::-webkit-scrollbar { display: none; }
+.planet-layer-controls > *, .planet-weather-modes { flex: 0 0 auto; scroll-snap-align: start; }
+.planet-wind-timeline { margin: 0 10px 10px; }
+.planet-legend-wrap { margin: 0 10px 96px; }
+@media (max-width: 760px) {
+  .planet-stage { height: min(108vw, 470px) !important; min-height: 360px; margin: 8px; width: calc(100% - 16px); border-radius: 22px; }
+  .planet-monitor-header { padding: 10px 12px !important; }
+  .planet-controls { bottom: 48px !important; right: 10px !important; }
+  .planet-wind-timeline { margin: 0 8px 8px; }
+  .planet-legend-wrap { margin: 0 8px 96px; }
+}
+.planet-wind-timeline { position: relative !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important; }
+.planet-touch-hint { width: auto !important; height: auto !important; }
+.planet-monitor-header, .planet-layer-controls { position: relative !important; top: auto !important; left: auto !important; right: auto !important; }
+.planet-monitor-header { margin: 10px 10px 0; }
+.planet-layer-controls { margin-top: 2px; }
