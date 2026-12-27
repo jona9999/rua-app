@@ -186,7 +186,18 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
         orientation: { heading: 0, pitch: -Math.PI / 2, roll: 0 },
       });
       const cameraController = viewer.scene.screenSpaceCameraController;
+      cameraController.enableRotate = true;
+      cameraController.enableTranslate = true;
+      cameraController.enableTilt = true;
+      cameraController.enableLook = false;
       cameraController.enableZoom = true;
+      cameraController.enableCollisionDetection = true;
+      cameraController.minimumZoomDistance = 180_000;
+      cameraController.maximumZoomDistance = 28_000_000;
+      cameraController.inertiaSpin = 0.72;
+      cameraController.inertiaTranslate = 0.72;
+      cameraController.inertiaZoom = 0.72;
+      viewer.canvas.style.touchAction = "none";
       cameraController.zoomEventTypes = [
         Cesium.CameraEventType.WHEEL,
         Cesium.CameraEventType.PINCH,

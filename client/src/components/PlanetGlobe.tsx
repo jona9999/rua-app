@@ -425,6 +425,7 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
       </div>
 
       <div className={`planet-stage ${mapMode ? "street-view" : ""}`}>
+        {!mapMode && <div className="planet-touch-hint">Arraste pra girar · pinça pra zoom · toque num ponto</div>}
         {mapMode ? (
           <div className="planet-street-map">
             <StreetViewPanel lat={focus.lat} lng={focus.lng} zoom={mapZoom} />
