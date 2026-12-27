@@ -3,7 +3,7 @@ services:
     name: rua
     runtime: node
     plan: free
-    buildCommand: npm ci --ignore-scripts && npm rebuild better-sqlite3 && npm run build
+    buildCommand: npm ci --ignore-scripts --include=dev && npm rebuild better-sqlite3 && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
