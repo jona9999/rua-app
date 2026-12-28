@@ -290,7 +290,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
           id: `weather:${index}`,
           rectangle: {
             coordinates: Cesium.Rectangle.fromDegrees(point.longitude - 7.5, Math.max(-85, point.latitude - 7.5), point.longitude + 7.5, Math.min(85, point.latitude + 7.5)),
-            material: cor.withAlpha(0.34),
+            material: cor.withAlpha(0.62),
             height: 6_000,
           },
         });

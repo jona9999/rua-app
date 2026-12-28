@@ -303,6 +303,16 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     return res.json({ ok: true });
   });
   app.get("/api/bugs", exigirLogin, exigirAdmin, (_req, res) => res.json(db().prepare("SELECT * FROM bug_reports ORDER BY created_at DESC LIMIT 100").all()));
+  app.post("/api/publicacoes/:id/validar", exigirLogin, exigirAdmin, (req: any, res: Response) => {
+    const pub = db().prepare("SELECT * FROM publicacoes WHERE id = ?").get(req.params.id) as any;
+    if (!pub) return res.status(404).json({ error: "Publicação não encontrada" });
+    const real = req.body?.real !== false;
+    if (real && !pub.validada) {
+      db().prepare("UPDATE publicacoes SET validada = 1 WHERE id = ?").run(pub.id);
+      db().prepare("INSERT INTO usuarios (nome, pontos, post_count) VALUES (?, 10, 0) ON CONFLICT(nome) DO UPDATE SET pontos = pontos + 10").run(pub.autor);
+    }
+    return res.json({ ok: true, real, pontos: real ? 10 : 0 });
+  });
   app.get("/api/health", (_req, res) => res.json({ ok: true, servico: "R.U.A.", hora: new Date().toISOString() }));
   app.get("/api/diretrizes", (_req, res) => res.json({ diretrizes: DIRETRIZES_RESUMO }));
 }

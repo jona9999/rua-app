@@ -100,7 +100,7 @@ function initDb(): Database.Database {
   for (const [nome, tipo] of [
     ["handle", "TEXT"], ["bio", "TEXT"], ["cidade", "TEXT"], ["bairro", "TEXT"],
     ["papel", "TEXT DEFAULT 'morador'"], ["avatar_url", "TEXT"], ["capa_url", "TEXT"],
-    ["strikes", "INTEGER DEFAULT 0"], ["restrito_ate", "TEXT"], ["suspenso", "INTEGER DEFAULT 0"],
+    ["validada", "INTEGER DEFAULT 0"], ["strikes", "INTEGER DEFAULT 0"], ["restrito_ate", "TEXT"], ["suspenso", "INTEGER DEFAULT 0"],
   ] as const) {
     if (!colunasUsers.includes(nome)) instance.exec(`ALTER TABLE users ADD COLUMN ${nome} ${tipo}`);
   }
