@@ -2,6 +2,7 @@ import { useEffect } from "react";
 const IDIOMAS = [["pt","Português"],["en","English"],["es","Español"],["fr","Français"],["de","Deutsch"],["it","Italiano"],["ru","Русский"],["zh-CN","中文"],["ja","日本語"],["ko","한국어"],["ar","العربية"],["hi","हिन्दी"],["nl","Nederlands"],["pl","Polski"],["tr","Türkçe"],["sv","Svenska"],["id","Indonesia"],["vi","Tiếng Việt"],["th","ไทย"],["uk","Українська"]];
 export default function Idioma() {
   useEffect(() => {
+    if (localStorage.getItem("rua-tema") === "claro") document.body.classList.add("tema-claro");
     const salvo = localStorage.getItem("rua-idioma");
     if (salvo && salvo !== "pt") aplicar(salvo);
   }, []);
@@ -17,11 +18,14 @@ export default function Idioma() {
     setTimeout(() => location.reload(), 400);
   }
   return (
+    <>
+    <button className="tema-botao" onClick={() => { document.body.classList.toggle("tema-claro"); localStorage.setItem("rua-tema", document.body.classList.contains("tema-claro") ? "claro" : "noturno"); }}>Tema</button>
     <label className="idioma-seletor">Idioma
       <select defaultValue={localStorage.getItem("rua-idioma") ?? "pt"} onChange={(e) => aplicar(e.target.value)}>
         {IDIOMAS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
       </select>
       <span id="rua-tradutor" style={{ display: "none" }} />
     </label>
+    </>
   );
 }

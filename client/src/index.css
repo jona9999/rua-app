@@ -1183,3 +1183,10 @@ section { scroll-margin-top: 16px; }
 .fd-voto { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-family:'Share Tech Mono',monospace; }
 .fd-voto button { width:36px; height:36px; border-radius:10px; border:1px solid rgba(103,232,249,.4); background:rgba(4,18,34,.7); color:#67e8f9; }
 .planet-risco-link { display:block; margin:14px 12px; padding:16px; border-radius:18px; background:rgba(69,10,10,.85); border:1px solid rgba(248,113,113,.6); color:#fecaca; font-weight:800; text-decoration:none; }
+/* Social familiar + temas */
+.fd-card { background: #0b2239 !important; }
+body.tema-claro { background: #f0f2f5 !important; color: #1c1e21 !important; }
+body.tema-claro .fd-card, body.tema-claro .planet-picos, body.tema-claro .planet-desastres { background: #ffffff !important; color: #1c1e21 !important; border-color: #dddfe2 !important; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+body.tema-claro a { color: #0866ff; }
+.tema-botao { position:fixed; right:12px; top:58px; z-index:60; min-height:36px; padding:0 14px; border-radius:999px; border:1px solid rgba(103,232,249,.45); background:rgba(4,18,34,.85); color:#e2e8f0; font-weight:700; }
+body.tema-claro .tema-botao { background:#fff; color:#1c1e21; }
