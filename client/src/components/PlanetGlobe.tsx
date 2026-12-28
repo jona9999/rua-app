@@ -517,7 +517,7 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
       </div>
 
       <div className="planet-desastres" aria-live="polite">
-        {hazards && (() => { const criticos = hazards.events.filter((e:any)=>/red|orange|vermelho|laranja/i.test(e.alertLevel??"")).length; const nivel = criticos>=8?5:criticos>=5?4:criticos>=3?3:criticos>=1?2:1; return <div className="planet-risco-mundial"><b>RISCO MUNDIAL · NÍVEL {nivel}/5</b><span>{criticos} eventos graves ativos de {hazards.events.length} monitorados (GDACS · NHC · USGS). Nível 3 = atenção global: vários eventos graves ao mesmo tempo. Índice da R.U.A. sobre dados públicos — não é alerta oficial de guerra.</span></div>; })()}
+        <a className="planet-risco-link" href="/risco-guerras">⚔ Risco de guerras — ver zonas e notícias →</a>
         <div className="planet-picos-head"><b>Alertas de desastres naturais</b><span>{hazards ? `${hazards.events.length} eventos ativos · ${hazards.sources.join(" · ")} · atualizado às ${horaLocal(hazards.updatedAt)} (${rotuloFuso()})` : "carregando eventos oficiais"}</span></div>
         <div className="planet-picos-lista">
           {(hazards?.events ?? []).slice(0, 30).map((ev) => (
