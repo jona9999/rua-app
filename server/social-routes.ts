@@ -62,6 +62,9 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
       return res.status(400).json({ error: "Nome muito curto" });
     if (!password || typeof password !== "string" || password.length < 6)
       return res.status(400).json({ error: "Senha precisa de pelo menos 6 caracteres" });
+    if (["jonqls","admin","rua","r.u.a.a.i","defesa civil","prefeitura"].includes(username.trim().toLowerCase()))
+      return res.status(403).json({ error: "Nome reservado" });
+    if (password.length > 128) return res.status(400).json({ error: "Senha muito longa" });
     if (db().prepare("SELECT id FROM users WHERE lower(username) = lower(?)").get(username.trim()))
       return res.status(409).json({ error: "Usuário já existe" });
     const id = randomUUID();
@@ -88,6 +91,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
   app.post("/api/restaurar-conta", rateLimit(20, 15 * 60 * 1000), (req: Request, res: Response) => {
     const { username, prova } = req.body ?? {};
     if (!username || !prova || String(prova).length < 32) return res.status(400).json({ error: "Dados inválidos" });
+    if (["jonqls","admin","rua","r.u.a.a.i"].includes(String(username).trim().toLowerCase())) return res.status(403).json({ error: "Nome reservado" });
     let row = db().prepare("SELECT * FROM users WHERE lower(username) = lower(?)").get(String(username).trim()) as any;
     if (!row) {
       const id = randomUUID();
@@ -108,7 +112,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
   });
 
   // ── Perfil ──────────────────────────────────────────────
-  app.patch("/api/perfil", exigirLogin, (req: Request, res: Response) => {
+  app.patch("/api/perfil", exigirLogin, rateLimit(20, 60 * 60 * 1000), (req: Request, res: Response) => {
     const usuario = (req as any).usuario as UsuarioSessao;
     const { bio, cidade, bairro, papel, handle, avatarBase64, avatarMime, capaBase64, capaMime } = req.body ?? {};
     let avatarUrl = usuario.avatarUrl; let capaUrl = usuario.capaUrl;
@@ -132,7 +136,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     return res.json(linhaParaUsuario(db().prepare("SELECT * FROM users WHERE id = ?").get(usuario.id)));
   });
 
-  app.get("/api/perfil/:handle", (req, res) => {
+  app.get("/api/perfil/:handle", exigirLogin, (req, res) => {
     const row = db().prepare("SELECT * FROM users WHERE lower(handle) = lower(?) OR lower(username) = lower(?)")
       .get(req.params.handle, req.params.handle) as any;
     if (!row) return res.status(404).json({ error: "Perfil não encontrado" });
@@ -194,7 +198,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     });
   });
 
-  app.get("/api/publicacoes", (_req, res) => {
+  app.get("/api/publicacoes", exigirLogin, (_req, res) => {
     const pubs = (db().prepare(`${SELECT_PUB} WHERE p.status IN ('aprovado','restrito') ORDER BY p.created_at DESC LIMIT 50`)
       .all() as any[]).map(publicacaoJson);
     res.json(pubs);
@@ -265,7 +269,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     if (!membroDe(req.params.id, req.usuario.username)) return res.status(403).json({ error: "Você não está nesta conversa." });
     return res.json(db().prepare("SELECT id, autor, texto, created_at FROM mensagens WHERE conversa_id = ? ORDER BY created_at ASC LIMIT 200").all(req.params.id));
   });
-  app.post("/api/chat/conversas/:id/mensagens", exigirLogin, (req: any, res: Response) => {
+  app.post("/api/chat/conversas/:id/mensagens", exigirLogin, rateLimit(120, 60 * 1000), (req: any, res: Response) => {
     if (!membroDe(req.params.id, req.usuario.username)) return res.status(403).json({ error: "Você não está nesta conversa." });
     const texto = String(req.body?.texto ?? "").trim().slice(0, 2000);
     if (!texto) return res.status(400).json({ error: "Mensagem vazia." });
@@ -277,7 +281,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
 
 
   // Acesso admin do dono por link secreto (só o hash fica no código).
-  app.get("/api/admin-acesso", (req, res) => {
+  app.get("/api/admin-acesso", rateLimit(5, 15 * 60 * 1000), (req, res) => {
     const chave = String(req.query.chave ?? "");
     const esperado = Buffer.from("96c4331af54bf671c8396025aa61cda5da6ec972b89ee0a7851a0ab71789bd67", "hex");
     const calculado = createHash("sha256").update(chave).digest();

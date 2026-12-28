@@ -1,0 +1,3 @@
+# Segurança R.U.A. — mapa e pendências
+Corrigido 28/12/2026: logs sem corpo de resposta; headers de segurança; username admin/reservado bloqueado em cadastro e restauração; autor sempre da sessão (sem impersonação); feed/posts/grupos/ranking/publicações/perfil exigem login; Socket.IO sem CORS aberto; like exige login; rate limit em admin, chat e perfil; erro interno genérico; teto de senha.
+Pendente (precisa decisão/infra): banco persistente (remove restaurar-conta e prova local), mídia sensível com URL assinada + remover EXIF, CSP completa compatível com Cesium, denúncia única por usuário, bloqueio/aceite no chat, allowlist KMZ NHC, Dependabot, troca de senha e revogar sessões.

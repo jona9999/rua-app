@@ -187,7 +187,7 @@ function globalHazardFeedItems(hazards: GlobalHazards | null) {
 }
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
-  io = new SocketIOServer(httpServer, { cors: { origin: "*" }, path: "/socket.io" });
+  io = new SocketIOServer(httpServer, { path: "/socket.io" });
 
   io.on("connection", (socket) => {
     log(`Cliente conectado via Socket.IO: ${socket.id}`, "ws");
@@ -407,7 +407,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   // ── Denúncias ───────────────────────────────────────────
-  app.get("/api/posts", async (req, res) => {
+  app.get("/api/posts", exigirLogin, async (req, res) => {
     try {
       const { type } = req.query;
       const posts = type && typeof type === "string" && type !== "todos"
@@ -421,7 +421,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     try {
       const parsed = insertPostSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: "Dados inválidos", details: parsed.error.flatten() });
-      const post = await storage.createPost(parsed.data);
+      const post = await storage.createPost({ ...parsed.data, author: (req as any).usuario.username });
       io.emit("novo_post", post);
       await publishLocalBotAlert(io, post);
       io.emit("analise_sinais", {
@@ -435,26 +435,26 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     } catch (e) { console.error(e); res.status(500).json({ error: "Erro ao criar post" }); }
   });
 
-  app.get("/api/ranking", async (_req, res) => {
+  app.get("/api/ranking", exigirLogin, async (_req, res) => {
     try { res.json(await storage.getRanking()); }
     catch { res.status(500).json({ error: "Erro ao buscar ranking" }); }
   });
 
   // ── Social: Grupos ──────────────────────────────────────
-  app.get("/api/social/grupos", async (_req, res) => {
+  app.get("/api/social/grupos", exigirLogin, async (_req, res) => {
     try { res.json(await storage.getGrupos()); }
     catch { res.status(500).json({ error: "Erro ao buscar grupos" }); }
   });
 
   // ── Social: Posts ───────────────────────────────────────
-  app.get("/api/social/posts", async (req, res) => {
+  app.get("/api/social/posts", exigirLogin, async (req, res) => {
     try {
       const { grupo } = req.query;
       res.json(await storage.getSocialPosts(typeof grupo === "string" ? grupo : undefined));
     } catch { res.status(500).json({ error: "Erro ao buscar posts sociais" }); }
   });
 
-  app.get("/api/feed", async (req, res) => {
+  app.get("/api/feed", exigirLogin, async (req, res) => {
     try {
       const grupo = typeof req.query.grupo === "string" ? req.query.grupo : undefined;
       const [socialPosts, botAlerts, globalGrid, globalHazards] = await Promise.all([
@@ -494,16 +494,16 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.post("/api/social/posts", exigirLogin, async (req, res) => {
     try {
-      const { autor, grupoId, conteudo, imagemUrl } = req.body;
-      if (!autor || !conteudo) return res.status(400).json({ error: "Autor e conteúdo são obrigatórios" });
-      const post = await storage.createSocialPost(autor, grupoId ?? null, conteudo, imagemUrl ?? null);
+      const { grupoId, conteudo } = req.body;
+      if (!conteudo) return res.status(400).json({ error: "Conteúdo é obrigatório" });
+      const post = await storage.createSocialPost((req as any).usuario.username, grupoId ?? null, String(conteudo).slice(0, 2000), null);
       io.emit("novo_social_post", post);
       io.emit("novo_feed_item", { ...post, itemType: "social" });
       return res.status(201).json(post);
     } catch { res.status(500).json({ error: "Erro ao criar post social" }); }
   });
 
-  app.post("/api/social/posts/:id/like", async (req, res) => {
+  app.post("/api/social/posts/:id/like", exigirLogin, async (req, res) => {
     try {
       await storage.likeSocialPost(req.params.id);
       res.json({ ok: true });
@@ -511,16 +511,16 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   // ── Social: Comentários ─────────────────────────────────
-  app.get("/api/social/comentarios/:postId", async (req, res) => {
+  app.get("/api/social/comentarios/:postId", exigirLogin, async (req, res) => {
     try { res.json(await storage.getComentarios(req.params.postId)); }
     catch { res.status(500).json({ error: "Erro ao buscar comentários" }); }
   });
 
   app.post("/api/social/comentarios", exigirLogin, async (req, res) => {
     try {
-      const { postId, autor, texto } = req.body;
-      if (!postId || !autor || !texto) return res.status(400).json({ error: "Campos obrigatórios ausentes" });
-      const comentario = await storage.createComentario(postId, autor, texto);
+      const { postId, texto } = req.body;
+      if (!postId || !texto) return res.status(400).json({ error: "Campos obrigatórios ausentes" });
+      const comentario = await storage.createComentario(postId, (req as any).usuario.username, String(texto).slice(0, 1000));
       io.emit("novo_comentario", comentario);
       return res.status(201).json(comentario);
     } catch { res.status(500).json({ error: "Erro ao comentar" }); }
