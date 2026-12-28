@@ -87,7 +87,7 @@ function vulnerabilityColor(country: GlobalVulnerabilityCountry, layer: Vulnerab
 
 function weatherColor(point: GlobalWeatherPoint, layer: WeatherLayer) {
   if (layer === "storms") return point.weatherCode >= 95 || point.capeJkg >= 1200 ? "#92a8d5" : "#e9ba68";
-  const t = layer === "heat" ? point.apparentTemperatureC : point.temperatureC;
+  const t = point.temperatureC;
   if (t <= -30) return "#312e81"; if (t <= -20) return "#1d4ed8"; if (t <= -10) return "#0284c7";
   if (t <= 0) return "#38bdf8"; if (t <= 10) return "#2dd4bf"; if (t <= 20) return "#a3e635";
   if (t <= 28) return "#facc15"; if (t <= 34) return "#fb923c"; if (t <= 40) return "#f97316";
@@ -303,14 +303,14 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       }
     });
     if (props.weatherLayer === "heat" || props.weatherLayer === "cold") {
-      const ordenados = [...props.weatherPoints].sort((a, b) => props.weatherLayer === "heat" ? b.apparentTemperatureC - a.apparentTemperatureC : a.temperatureC - b.temperatureC);
+      const ordenados = [...props.weatherPoints].sort((a, b) => props.weatherLayer === "heat" ? b.temperatureC - a.temperatureC : a.temperatureC - b.temperatureC);
       const picos: GlobalWeatherPoint[] = [];
       for (const pt of ordenados) {
         if (picos.every((e) => Math.abs(e.latitude - pt.latitude) + Math.abs(e.longitude - pt.longitude) >= 30)) picos.push(pt);
         if (picos.length >= 6) break;
       }
       picos.forEach((pt) => {
-        const valor = props.weatherLayer === "heat" ? pt.apparentTemperatureC : pt.temperatureC;
+        const valor = pt.temperatureC;
         viewer.entities.add({
           position: Cesium.Cartesian3.fromDegrees(pt.longitude, pt.latitude, 30_000),
           point: { pixelSize: 10, color: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString(weatherColor(pt, props.weatherLayer)), outlineWidth: 3 },

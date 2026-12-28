@@ -161,7 +161,7 @@ function isStormSignal(point: GlobalWeatherPoint) {
 }
 
 function weatherLayerColor(point: GlobalWeatherPoint, layer: WeatherLayer) {
-  if (layer === "heat") return colorForHeat(point.apparentTemperatureC);
+  if (layer === "heat") return colorForHeat(point.temperatureC);
   if (layer === "cold") return point.temperatureC <= -10 ? "#537bb1" : point.temperatureC <= 0 ? "#65a3c8" : point.temperatureC <= 8 ? "#8cc6c5" : "#b6d7c1";
   return point.weatherCode >= 95 || point.capeJkg >= 1200 ? "#92a8d5" : point.windGustKmh >= 75 ? "#e9ba68" : "#77aeb6";
 }
@@ -340,7 +340,7 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
       return escolhidos;
     };
     return {
-      calor: separados([...pts].sort((a, b) => b.apparentTemperatureC - a.apparentTemperatureC)),
+      calor: separados([...pts].sort((a, b) => b.temperatureC - a.temperatureC)),
       frio: separados([...pts].sort((a, b) => a.temperatureC - b.temperatureC)),
     };
   }, [grid?.points]);
@@ -554,7 +554,7 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
           <div className="planet-picos-lista">
             {(weatherLayer === "heat" ? picos.calor : picos.frio).map((pt) => (
               <button key={`${pt.latitude}-${pt.longitude}`} onClick={() => { setSelectedPoint(pt); focusAt(pt.latitude, pt.longitude); globeRef.current?.pointOfView({ lat: pt.latitude, lng: pt.longitude, altitude: 1.1 }, 800); }}>
-                <strong>{(weatherLayer === "heat" ? pt.apparentTemperatureC : pt.temperatureC).toFixed(1)}°C</strong>
+                <strong>{pt.temperatureC.toFixed(1)}°C</strong>
                 <NomeLocal lat={pt.latitude} lng={pt.longitude} />
                 <small>{formatCoordinate(pt.latitude, pt.longitude)} · {oQueAcontece(pt)}</small>
               </button>
