@@ -10,6 +10,7 @@ import Apresentacao from "@/pages/Apresentacao";
 import Guincho from "@/pages/Guincho";
 import Feed from "@/pages/Feed";
 import Perfil from "@/pages/Perfil";
+import BatePapo from "@/pages/BatePapo";
 import Composer from "@/components/Composer";
 import JarvisAssistant from "@/components/JarvisAssistant";
 
@@ -24,6 +25,7 @@ function Router() {
       <Route path="/guincho" component={Guincho} />
       <Route path="/feed" component={Feed} />
       <Route path="/perfil" component={Perfil} />
+      <Route path="/batepapo" component={BatePapo} />
       <Route>
         <div className="flex items-center justify-center min-h-screen text-muted-foreground">
           <p>Página não encontrada</p>

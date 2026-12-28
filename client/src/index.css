@@ -1116,3 +1116,11 @@ p { line-height: 1.6; }
 .planet-local-card p { margin: 6px 0; font-size: 13px; line-height: 1.45; }
 .planet-local-card > button { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--hairline); background: rgba(10,25,40,.8); color: inherit; }
 .planet-stage { touch-action: none !important; }
+.bp-wrap { max-width: 760px; margin: 0 auto; padding: 20px 16px 110px; }
+.bp-criar, .bp-lista, .bp-mensagens { display: grid; gap: 10px; margin: 18px 0; padding: 16px; border-radius: 20px; background: rgba(8,20,34,.85); border: 1px solid rgba(103,232,249,.3); }
+.bp-criar input, .bp-enviar input { min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--hairline); background: rgba(4,14,24,.9); color: inherit; width: 100%; }
+.bp-criar button, .bp-enviar button { min-height: 48px; border-radius: 14px; border: 0; background: #0891b2; color: white; font-weight: 700; padding: 0 18px; }
+.bp-lista button { text-align: left; padding: 14px; border-radius: 16px; border: 1px solid var(--hairline); background: rgba(10,25,40,.8); color: inherit; display: grid; gap: 4px; min-height: 56px; }
+.bp-lista button.ativa { border-color: #22d3ee; }
+.bp-enviar { display: flex; gap: 10px; }
+.planet-stage, .planet-stage canvas { touch-action: none !important; -webkit-user-select: none; user-select: none; }

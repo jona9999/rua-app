@@ -227,6 +227,38 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     return res.json({ ok: true });
   });
 
+  // ── Bate-papo: conversas e grupos ──
+  const membroDe = (id: string, username: string) => !!db().prepare("SELECT 1 FROM conversa_membros WHERE conversa_id = ? AND username = ?").get(id, username);
+  app.get("/api/chat/conversas", exigirLogin, (req: any, res: Response) => {
+    const rows = db().prepare(`SELECT c.*, (SELECT texto FROM mensagens WHERE conversa_id = c.id ORDER BY created_at DESC LIMIT 1) AS ultima FROM conversas c JOIN conversa_membros m ON m.conversa_id = c.id WHERE m.username = ? ORDER BY c.created_at DESC`).all(req.usuario.username) as any[];
+    return res.json(rows.map((r) => ({ id: r.id, tipo: r.tipo, nome: r.nome, ultima: r.ultima, membros: (db().prepare("SELECT username FROM conversa_membros WHERE conversa_id = ?").all(r.id) as any[]).map((m) => m.username) })));
+  });
+  app.post("/api/chat/conversas", exigirLogin, (req: any, res: Response) => {
+    const { tipo, nome, membros } = req.body ?? {};
+    const lista = Array.isArray(membros) ? membros.map((m: unknown) => String(m).trim().toLowerCase()).filter(Boolean) : [];
+    const existentes = lista.filter((u: string) => db().prepare("SELECT 1 FROM users WHERE username = ?").get(u));
+    if (tipo === "dm" && !existentes.length) return res.status(404).json({ error: "Usuário não encontrado. Confira o @." });
+    if (tipo === "grupo" && !String(nome ?? "").trim()) return res.status(400).json({ error: "Dá um nome pro grupo." });
+    const id = randomUUID();
+    const titulo = tipo === "grupo" ? String(nome).trim().slice(0, 80) : `@${existentes[0]}`;
+    db().prepare("INSERT INTO conversas (id, tipo, nome, criado_por) VALUES (?, ?, ?, ?)").run(id, tipo === "grupo" ? "grupo" : "dm", titulo, req.usuario.username);
+    [req.usuario.username, ...existentes].forEach((u) => db().prepare("INSERT OR IGNORE INTO conversa_membros VALUES (?, ?)").run(id, u));
+    return res.json({ id });
+  });
+  app.get("/api/chat/conversas/:id/mensagens", exigirLogin, (req: any, res: Response) => {
+    if (!membroDe(req.params.id, req.usuario.username)) return res.status(403).json({ error: "Você não está nesta conversa." });
+    return res.json(db().prepare("SELECT id, autor, texto, created_at FROM mensagens WHERE conversa_id = ? ORDER BY created_at ASC LIMIT 200").all(req.params.id));
+  });
+  app.post("/api/chat/conversas/:id/mensagens", exigirLogin, (req: any, res: Response) => {
+    if (!membroDe(req.params.id, req.usuario.username)) return res.status(403).json({ error: "Você não está nesta conversa." });
+    const texto = String(req.body?.texto ?? "").trim().slice(0, 2000);
+    if (!texto) return res.status(400).json({ error: "Mensagem vazia." });
+    const id = randomUUID();
+    db().prepare("INSERT INTO mensagens (id, conversa_id, autor, texto) VALUES (?, ?, ?, ?)").run(id, req.params.id, req.usuario.username, texto);
+    emitir("chat_mensagem", { conversaId: req.params.id });
+    return res.json({ id });
+  });
+
   app.get("/api/health", (_req, res) => res.json({ ok: true, servico: "R.U.A.", hora: new Date().toISOString() }));
   app.get("/api/diretrizes", (_req, res) => res.json({ diretrizes: DIRETRIZES_RESUMO }));
 }

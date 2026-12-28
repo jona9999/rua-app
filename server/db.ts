@@ -49,6 +49,9 @@ function initDb(): Database.Database {
       created_at DATETIME DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS conversas (id TEXT PRIMARY KEY, tipo TEXT NOT NULL, nome TEXT NOT NULL, criado_por TEXT NOT NULL, created_at DATETIME DEFAULT (datetime('now')));
+    CREATE TABLE IF NOT EXISTS conversa_membros (conversa_id TEXT NOT NULL, username TEXT NOT NULL, PRIMARY KEY (conversa_id, username));
+    CREATE TABLE IF NOT EXISTS mensagens (id TEXT PRIMARY KEY, conversa_id TEXT NOT NULL, autor TEXT NOT NULL, texto TEXT NOT NULL, created_at DATETIME DEFAULT (datetime('now')));
     CREATE TABLE IF NOT EXISTS social_posts (
       id TEXT PRIMARY KEY,
       autor TEXT NOT NULL,

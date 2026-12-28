@@ -134,6 +134,7 @@ export default function Feed() {
 
   const { data: feed, isLoading, isError } = useQuery<{ items: FeedItem[] }>({ queryKey: ["/api/feed"] });
   const { data: posts } = useQuery<PostDenuncia[]>({ queryKey: ["/api/posts"] });
+  const { data: hazards } = useQuery<{ events: Array<any> }>({ queryKey: ["/api/global-hazards"], refetchInterval: 5 * 60 * 1000 });
 
   const itens = useMemo<ItemFeed[]>(() => {
     const doFeed = (feed?.items ?? []).map(classificar);
@@ -146,14 +147,23 @@ export default function Feed() {
       confianca: null, local: p.neighborhood, lat: p.lat, lng: p.lng,
       criadoEm: p.createdAt, expiraEm: null, exemplo: p.id.startsWith("ref-"),
     }));
+    const desastresMundo: ItemFeed[] = (hazards?.events ?? []).map((ev) => ({
+      id: `hazard-${ev.id}`, categoria: "desastres" as const,
+      titulo: `${{ cyclone: "🌀 Ciclone", earthquake: "🌍 Terremoto", tsunami: "🌊 Tsunami/maremoto", flood: "🌧️ Enchente", wildfire: "🔥 Incêndio", drought: "☀️ Seca", volcano: "🌋 Vulcão" }[ev.kind as string] ?? "Desastre"} · ${ev.name}`,
+      mensagem: `${ev.severityText ?? ev.description}${ev.country ? ` · ${ev.country}` : ""} · alerta ${ev.alertLevel}`,
+      fonte: ev.source, fonteUrl: ev.sourceUrl,
+      nivel: ev.alertLevel === "Red" ? "critical" : ev.alertLevel === "Orange" ? "high" : ev.alertLevel === "Yellow" ? "medium" : "low",
+      confianca: null, local: ev.country, lat: ev.latitude, lng: ev.longitude,
+      criadoEm: ev.observedAt, expiraEm: null, exemplo: false,
+    }));
     const vistos = new Set<string>();
-    return [...doFeed, ...denuncias].filter((i) => {
+    return [...desastresMundo, ...doFeed, ...denuncias].filter((i) => {
       const chave = `${i.categoria}:${i.titulo.toLowerCase().slice(0, 80)}`;
       if (vistos.has(chave)) return false;
       vistos.add(chave);
       return true;
     });
-  }, [feed, posts]);
+  }, [feed, posts, hazards]);
 
   const agora = Date.now();
   const ativos = itens.filter((i) => !i.expiraEm || new Date(i.expiraEm).getTime() > agora);
@@ -230,7 +240,7 @@ export default function Feed() {
         <button onClick={() => escolherAba("infraestrutura")}><span className="fd-rail-dot infra" />Cidade<b>{contagens.infraestrutura ?? 0}</b></button>
         <button onClick={() => escolherAba("comunidade")}><span className="fd-rail-dot social" />Comunidade<b>{contagens.comunidade ?? 0}</b></button>
         <a href="/comunidade">Social →</a>
-        <a href="/grupos">Grupos →</a>
+        <a href="/grupos">Grupos →</a> <a href="/batepapo">💬 Bate-papo →</a>
         <a href="/apresentacao">Apresentação →</a>
         <a href="/perfil">Meu perfil →</a>
       </div>
