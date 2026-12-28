@@ -253,6 +253,16 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
   const [eventsEnabled, setEventsEnabled] = useState(true);
   const [selectedPoint, setSelectedPoint] = useState<GlobalWeatherPoint | null>(null);
   const nomePonto = useNomeLocal(selectedPoint?.latitude ?? null, selectedPoint?.longitude ?? null);
+  const [localClicado, setLocalClicado] = useState<{ lat: number; lng: number } | null>(null);
+  const nomeClicado = useNomeLocal(localClicado?.lat ?? null, localClicado?.lng ?? null);
+  const pertoClicado = useMemo(() => {
+    if (!localClicado) return null;
+    const dist = (lat: number, lng: number) => Math.hypot(lat - localClicado.lat, lng - localClicado.lng);
+    const clima = [...(grid?.points ?? [])].sort((a, b) => dist(a.latitude, a.longitude) - dist(b.latitude, b.longitude))[0] ?? null;
+    const desastre = [...(hazards?.events ?? [])].sort((a, b) => dist(a.latitude, a.longitude) - dist(b.latitude, b.longitude))[0] ?? null;
+    const infra = [...posts].filter((post) => post.lat != null && post.lng != null).sort((a, b) => dist(a.lat!, a.lng!) - dist(b.lat!, b.lng!))[0] ?? null;
+    return { clima, desastre: desastre && dist(desastre.latitude, desastre.longitude) < 25 ? desastre : null, infra: infra && dist(infra.lat!, infra.lng!) < 5 ? infra : null };
+  }, [localClicado, grid?.points, hazards?.events, posts]);
   const [selectedHazard, setSelectedHazard] = useState<GlobalHazardEvent | null>(null);
   const [selectedCountry, setSelectedCountry] = useState<GlobalVulnerabilityCountry | null>(null);
   // Foco inicial: Souto Soares, BA (cidade-base do projeto), não 8°N 0°E.
@@ -590,7 +600,7 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
               setSelectedPoint(null);
               focusAt(country.latitude, country.longitude);
             }}
-            onGlobeClick={focusAt}
+            onGlobeClick={(lat, lng) => { focusAt(lat, lng); setLocalClicado({ lat, lng }); }}
             onZoom={handleZoom}
           />
         )}
@@ -615,6 +625,15 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
         {!mapMode && <div className="planet-coordinate-readout"><Map /> FOCO {formatCoordinate(focus.lat, focus.lng)} · ALTITUDE {altitude.toFixed(2)}</div>}
       </div>
 
+      {localClicado && (
+        <aside className="planet-local-card" aria-live="polite">
+          <div><span>LOCAL TOCADO · {formatCoordinate(localClicado.lat, localClicado.lng)}</span><h3>{nomeClicado || "Identificando país, estado e cidade…"}</h3></div>
+          <button aria-label="Fechar local" onClick={() => setLocalClicado(null)}>✕</button>
+          {pertoClicado?.clima && <p><b>Clima:</b> {pertoClicado.clima.temperatureC.toFixed(1)}°C, sensação {pertoClicado.clima.apparentTemperatureC.toFixed(1)}°C · {oQueAcontece(pertoClicado.clima)} · vento {pertoClicado.clima.windSpeedKmh.toFixed(0)} km/h.</p>}
+          {pertoClicado?.desastre ? <p><b>Desastre próximo:</b> {pertoClicado.desastre.name} — {pertoClicado.desastre.severityText ?? pertoClicado.desastre.description} ({pertoClicado.desastre.source}).</p> : <p><b>Desastres:</b> nenhum evento oficial próximo deste local agora.</p>}
+          {pertoClicado?.infra ? <p><b>Infraestrutura:</b> {pertoClicado.infra.title} — {(pertoClicado.infra as { description?: string }).description ?? "denúncia registrada na R.U.A."}</p> : <p><b>Infraestrutura:</b> nenhuma denúncia da R.U.A. perto daqui ainda. Toque no + pra registrar.</p>}
+        </aside>
+      )}
       <details className="planet-legend-wrap"><summary>Legenda e fontes</summary><div className="planet-legend">
         <span><i className="heat" /> Calor aparente GFS</span>
         <span><i className="cold" /> Ar frio · mínimas GFS</span>

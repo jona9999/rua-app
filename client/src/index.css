@@ -1110,3 +1110,9 @@ p { line-height: 1.6; }
 .planet-desastres { margin: 0 10px 8px; padding: 10px 12px; border-radius: 18px; background: rgba(30,8,12,.72); border: 1px solid rgba(248,113,113,.4); backdrop-filter: blur(14px); }
 .planet-desastres .desastre.red { border-color: #ef4444; } .planet-desastres .desastre.orange { border-color: #fb923c; }
 .planet-desastres .desastre.yellow { border-color: #facc15; } .planet-desastres .desastre.green { border-color: #34d399; }
+.planet-local-card { margin: 0 10px 10px; padding: 14px; border-radius: 20px; background: rgba(5,16,28,.92); border: 1px solid rgba(103,232,249,.45); box-shadow: 0 0 24px rgba(34,211,238,.18); position: relative; }
+.planet-local-card h3 { margin: 4px 36px 8px 0; font-size: 17px; }
+.planet-local-card span { font-size: 10px; letter-spacing: .08em; color: #67e8f9; }
+.planet-local-card p { margin: 6px 0; font-size: 13px; line-height: 1.45; }
+.planet-local-card > button { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--hairline); background: rgba(10,25,40,.8); color: inherit; }
+.planet-stage { touch-action: none !important; }
