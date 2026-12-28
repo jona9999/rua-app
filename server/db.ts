@@ -126,6 +126,8 @@ function initDb(): Database.Database {
     );
   `);
 
+  const colunasPub = (instance.prepare("PRAGMA table_info(publicacoes)").all() as any[]).map((c) => c.name);
+  if (colunasPub.length && !colunasPub.includes("validada")) instance.exec("ALTER TABLE publicacoes ADD COLUMN validada INTEGER DEFAULT 0");
   log("🚀 RUA Sistema: Online e Protegido. (Self-Healing DB ativo)", "db");
   return instance;
 }

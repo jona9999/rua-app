@@ -206,7 +206,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
 
   app.post("/api/publicacoes/:id/denunciar", exigirLogin, (req: Request, res: Response) => {
     const usuario = (req as any).usuario as UsuarioSessao;
-    const pub = db().prepare("SELECT * FROM publicacoes WHERE id = ?").get(req.params.id) as any;
+    const pub = db().prepare("SELECT p.*, u.username AS autor FROM publicacoes p JOIN users u ON u.id = p.user_id WHERE p.id = ?").get(req.params.id) as any;
     if (!pub) return res.status(404).json({ error: "Publicação não encontrada" });
     db().prepare("INSERT INTO denuncias_conteudo (id, publicacao_id, denunciante_id, motivo) VALUES (?, ?, ?, ?)")
       .run(randomUUID(), pub.id, usuario.id, String(req.body?.motivo ?? "conteúdo inapropriado").slice(0, 200));
@@ -229,7 +229,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
 
   app.post("/api/moderacao/:id/:acao", exigirLogin, exigirAdmin, (req: Request, res: Response) => {
     const admin = (req as any).usuario as UsuarioSessao;
-    const pub = db().prepare("SELECT * FROM publicacoes WHERE id = ?").get(req.params.id) as any;
+    const pub = db().prepare("SELECT p.*, u.username AS autor FROM publicacoes p JOIN users u ON u.id = p.user_id WHERE p.id = ?").get(req.params.id) as any;
     if (!pub) return res.status(404).json({ error: "Publicação não encontrada" });
     const acao = req.params.acao;
     if (acao === "aprovar") db().prepare("UPDATE publicacoes SET status = 'aprovado' WHERE id = ?").run(pub.id);
@@ -304,7 +304,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
   });
   app.get("/api/bugs", exigirLogin, exigirAdmin, (_req, res) => res.json(db().prepare("SELECT * FROM bug_reports ORDER BY created_at DESC LIMIT 100").all()));
   app.post("/api/publicacoes/:id/validar", exigirLogin, exigirAdmin, (req: any, res: Response) => {
-    const pub = db().prepare("SELECT * FROM publicacoes WHERE id = ?").get(req.params.id) as any;
+    const pub = db().prepare("SELECT p.*, u.username AS autor FROM publicacoes p JOIN users u ON u.id = p.user_id WHERE p.id = ?").get(req.params.id) as any;
     if (!pub) return res.status(404).json({ error: "Publicação não encontrada" });
     const real = req.body?.real !== false;
     if (real && !pub.validada) {
