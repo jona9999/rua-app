@@ -21,6 +21,8 @@ const NEWS_SOURCES: FeedSource[] = [
   },
   { kind: "news", global: true, label: "Mundo em alerta · guerras e geopolítica", url: "https://news.google.com/rss/search?q=guerra+OR+conflito+OR+ataque+militar&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
   { kind: "news", global: true, label: "Mundo em alerta · vigilância e controle", url: "https://news.google.com/rss/search?q=vigil%C3%A2ncia+OR+reconhecimento+facial+OR+censura+OR+controle+social&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
+  { kind: "news", global: true, label: "Mundo em alerta · guerra ao vivo", url: "https://news.google.com/rss/search?q=guerra+ao+vivo+OR+bombardeio+OR+m%C3%ADssil+OR+invas%C3%A3o&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
+  { kind: "news", global: true, label: "Mundo em alerta · tensão nuclear e OTAN", url: "https://news.google.com/rss/search?q=nuclear+OR+OTAN+OR+armas+OR+defesa+a%C3%A9rea&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
   { kind: "news", global: true, label: "Mundo em alerta · crises e poder", url: "https://news.google.com/rss/search?q=crise+humanit%C3%A1ria+OR+san%C3%A7%C3%B5es+OR+golpe+de+Estado&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
 ];
 
