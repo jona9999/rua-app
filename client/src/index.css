@@ -1168,3 +1168,10 @@ small, .planet-picos-head span { font-family: 'Share Tech Mono', monospace; }
 .bug-aba { max-width:640px; margin:0 auto; padding:28px 18px 120px; display:grid; gap:14px; }
 .bug-aba textarea { border-radius:16px; padding:14px; background:rgba(4,14,24,.9); color:inherit; border:1px solid rgba(103,232,249,.35); }
 .bug-aba button { min-height:52px; border-radius:16px; border:0; background:linear-gradient(90deg,#0891b2,#059669); color:white; font-weight:800; }
+/* Início higienizado */
+.planet-wrap, .home-wrap, main { max-width: 860px; margin: 0 auto; }
+.planet-picos, .planet-desastres, .planet-risco-mundial { margin: 14px 12px; }
+.planet-stage { margin: 12px; }
+.planet-picos-head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:baseline; }
+h1 { font-size: clamp(26px, 6vw, 40px); line-height: 1.05; }
+section { scroll-margin-top: 16px; }
