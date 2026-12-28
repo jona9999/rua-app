@@ -59,9 +59,17 @@ export default function Cadastro() {
   async function handleLogin(data: LoginForm) {
     setLoading(true);
     try {
-      const res = await apiRequest("POST", "/api/login", data);
+      let res;
+      try { res = await apiRequest("POST", "/api/login", data); }
+      catch {
+        const prova = localStorage.getItem(`rua-prova-${data.username.trim().toLowerCase()}`);
+        if (!prova) throw new Error("sem prova");
+        res = await apiRequest("POST", "/api/restaurar-conta", { username: data.username, prova });
+      }
       const user = await res.json();
       localStorage.setItem("rua_user", JSON.stringify(user));
+      { const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data.password));
+        localStorage.setItem(`rua-prova-${data.username.trim().toLowerCase()}`, [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("")); }
       toast({ title: "Bem-vindo de volta!", description: `Olá, ${user.username}!` });
       window.location.href = "/";
     } catch {
@@ -77,6 +85,8 @@ export default function Cadastro() {
       const res = await apiRequest("POST", "/api/cadastro", { username: data.username, password: data.password });
       const user = await res.json();
       localStorage.setItem("rua_user", JSON.stringify(user));
+      { const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data.password));
+        localStorage.setItem(`rua-prova-${data.username.trim().toLowerCase()}`, [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("")); }
       localStorage.setItem("rua_profile", JSON.stringify({ city: data.city, neighborhood: data.neighborhood, role: data.role, alerts: data.alerts }));
       toast({ title: "Cadastro realizado!", description: `Bem-vindo ao RUA, ${user.username}!` });
       window.location.href = "/";

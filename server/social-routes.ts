@@ -84,6 +84,22 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     return res.json(linhaParaUsuario(row));
   });
 
+  // Conta restaurável: o disco free apaga o banco a cada deploy; o aparelho guarda a prova.
+  app.post("/api/restaurar-conta", rateLimit(20, 15 * 60 * 1000), (req: Request, res: Response) => {
+    const { username, prova } = req.body ?? {};
+    if (!username || !prova || String(prova).length < 32) return res.status(400).json({ error: "Dados inválidos" });
+    let row = db().prepare("SELECT * FROM users WHERE lower(username) = lower(?)").get(String(username).trim()) as any;
+    if (!row) {
+      const id = randomUUID();
+      const handle = String(username).trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").slice(0, 24);
+      db().prepare("INSERT INTO users (id, username, password, handle) VALUES (?, ?, ?, ?)").run(id, String(username).trim(), hashSenha(String(prova)), handle);
+      row = db().prepare("SELECT * FROM users WHERE id = ?").get(id);
+    } else if (!verificarSenha(String(prova), row.password)) {
+      return res.status(401).json({ error: "Credenciais inválidas" });
+    }
+    criarSessao(res, row.id);
+    return res.json(linhaParaUsuario(row));
+  });
   app.post("/api/logout", (req, res) => { encerrarSessao(req, res); res.json({ ok: true }); });
   app.get("/api/me", (req, res) => {
     const usuario = usuarioDaRequisicao(req);
