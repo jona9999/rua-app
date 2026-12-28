@@ -296,6 +296,13 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     return res.redirect("/");
   });
 
+  app.post("/api/bugs", exigirLogin, rateLimit(10, 60 * 60 * 1000), (req: any, res: Response) => {
+    const descricao = String(req.body?.descricao ?? "").trim().slice(0, 1000);
+    if (descricao.length < 5) return res.status(400).json({ error: "Descreve o bug rapidinho" });
+    db().prepare("INSERT INTO bug_reports (id, autor, descricao, pagina) VALUES (?, ?, ?, ?)").run(randomUUID(), req.usuario.username, descricao, String(req.body?.pagina ?? "").slice(0, 200));
+    return res.json({ ok: true });
+  });
+  app.get("/api/bugs", exigirLogin, exigirAdmin, (_req, res) => res.json(db().prepare("SELECT * FROM bug_reports ORDER BY created_at DESC LIMIT 100").all()));
   app.get("/api/health", (_req, res) => res.json({ ok: true, servico: "R.U.A.", hora: new Date().toISOString() }));
   app.get("/api/diretrizes", (_req, res) => res.json({ diretrizes: DIRETRIZES_RESUMO }));
 }

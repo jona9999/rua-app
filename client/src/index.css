@@ -1132,3 +1132,7 @@ p { line-height: 1.6; }
 .perfil-stats, .perfil-numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .perfil-stats > *, .perfil-numeros > * { padding: 14px; border-radius: 18px; background: rgba(8,24,40,.88); border: 1px solid rgba(103,232,249,.28); text-align: center; }
 .perfil-cta { display: inline-flex; min-height: 52px; align-items: center; padding: 0 22px; border-radius: 999px; background: linear-gradient(90deg, #0891b2, #059669); color: white; font-weight: 800; }
+.bug-fab { position: fixed; right: 14px; bottom: 96px; z-index: 60; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(248,113,113,.6); background: rgba(40,8,12,.92); color: #fecaca; font-weight: 800; box-shadow: 0 8px 28px rgba(0,0,0,.45); }
+.bug-card { position: fixed; right: 14px; bottom: 150px; z-index: 61; width: min(320px, calc(100vw - 28px)); display: grid; gap: 10px; padding: 16px; border-radius: 20px; background: rgba(8,20,34,.97); border: 1px solid rgba(103,232,249,.4); }
+.bug-card textarea { border-radius: 14px; padding: 12px; background: rgba(4,14,24,.9); color: inherit; border: 1px solid var(--hairline); }
+.bug-card button { min-height: 48px; border-radius: 14px; border: 0; background: #dc2626; color: white; font-weight: 800; }
