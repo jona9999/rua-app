@@ -1152,7 +1152,6 @@ input, textarea, select { border-radius: 16px !important; }
 a { color: #67e8f9; }
 ::selection { background: rgba(34,211,238,.35); }
 /* Cyberpunk R.U.A. */
-@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap');
 body { font-family: Rajdhani, Inter, sans-serif !important; }
 h1,h2,h3 { font-family: Rajdhani, sans-serif !important; text-transform: uppercase; letter-spacing: .04em; }
 small, .planet-picos-head span { font-family: 'Share Tech Mono', monospace; }
