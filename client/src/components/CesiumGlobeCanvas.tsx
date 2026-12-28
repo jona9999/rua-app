@@ -408,6 +408,17 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       label: { text: `⚔ ${z.nome.split(" ·")[0]}`, font: "bold 13px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#7f1d1d"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -22), disableDepthTestDistance: Number.POSITIVE_INFINITY },
       ellipse: { semiMajorAxis: 650_000, semiMinorAxis: 650_000, height: 25_000, material: Cesium.Color.fromCssColorString("#dc2626").withAlpha(0.28), outline: true, outlineColor: Cesium.Color.fromCssColorString("#f87171") },
     }));
+    const brics = [
+      { nome: "BRICS · Brasil", lat: -15.8, lng: -47.9 }, { nome: "BRICS · Rússia", lat: 55.8, lng: 37.6 },
+      { nome: "BRICS · Índia", lat: 28.6, lng: 77.2 }, { nome: "BRICS · China", lat: 39.9, lng: 116.4 },
+      { nome: "BRICS · África do Sul", lat: -25.7, lng: 28.2 },
+    ];
+    brics.forEach((z) => viewer.entities.add({
+      id: `brics:${z.nome}`, name: z.nome,
+      position: Cesium.Cartesian3.fromDegrees(z.lng, z.lat, 30_000),
+      point: { pixelSize: 16, disableDepthTestDistance: Number.POSITIVE_INFINITY, color: Cesium.Color.fromCssColorString("#fbbf24"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
+      label: { text: z.nome, font: "bold 12px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#78350f"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -20), disableDepthTestDistance: Number.POSITIVE_INFINITY },
+    }));
     if (props.vulnerabilityLayer) {
       props.vulnerabilityCountries.forEach((country) => {
         const metric = country[props.vulnerabilityLayer!];
