@@ -399,7 +399,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     const zonasGuerra = [
       { nome: "Ucrânia · guerra ativa", lat: 48.4, lng: 31.2 }, { nome: "Gaza · conflito ativo", lat: 31.4, lng: 34.4 },
       { nome: "Sudão · guerra civil", lat: 15.6, lng: 32.5 }, { nome: "Mianmar · conflito interno", lat: 21.9, lng: 95.9 },
-      { nome: "Estreito de Taiwan · tensão monitorada", lat: 24.5, lng: 119.5 }, { nome: "Mar do Sul da China · tensão monitorada", lat: 16.5, lng: 112.5 },
+      { nome: "Estreito de Taiwan · tensão monitorada", lat: 24.5, lng: 119.5 }, { nome: "Mar do Sul da China · tensão monitorada", lat: 16.5, lng: 112.5 }, { nome: "Cuba · tensão monitorada", lat: 21.5, lng: -78.5 },
     ];
     zonasGuerra.forEach((z) => viewer.entities.add({
       id: `guerra:${z.nome}`, name: z.nome,
