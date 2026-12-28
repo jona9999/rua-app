@@ -1,4 +1,6 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
+import { useEffect } from "react";
+import { useMe } from "@/lib/sessao";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
@@ -15,6 +17,13 @@ import Composer from "@/components/Composer";
 import JarvisAssistant from "@/components/JarvisAssistant";
 
 function Router() {
+  const { data: me, isLoading } = useMe();
+  const [local, navegar] = useLocation();
+  useEffect(() => {
+    if (!isLoading && !me && local !== "/cadastro") navegar("/cadastro");
+  }, [isLoading, me, local, navegar]);
+  if (isLoading) return <main style={{ padding: 32 }}>Carregando a R.U.A.…</main>;
+  if (!me && local !== "/cadastro") return null;
   return (
     <Switch>
       <Route path="/" component={Home} />
