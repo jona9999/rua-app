@@ -5,7 +5,7 @@ import { DEFAULT_WEATHER_LOCATION, fetchWeather } from "./weather";
 import { storage, type BotAlert, type BotAlertKind, type BotAlertLevel } from "./storage";
 import { log } from "./index";
 
-type FeedSource = { kind: BotAlertKind; url: string; label: string };
+type FeedSource = { kind: BotAlertKind; url: string; label: string; global?: boolean };
 
 const BOT_POLL_MS = 15 * 60 * 1000;
 const NEWS_SOURCES: FeedSource[] = [
@@ -19,6 +19,9 @@ const NEWS_SOURCES: FeedSource[] = [
     label: "Google Notícias · Chapada Diamantina",
     url: "https://news.google.com/rss/search?q=%22Chapada+Diamantina%22+chuva+Defesa+Civil&hl=pt-BR&gl=BR&ceid=BR:pt-419",
   },
+  { kind: "news", global: true, label: "Mundo em alerta · guerras e geopolítica", url: "https://news.google.com/rss/search?q=guerra+OR+conflito+OR+ataque+militar&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
+  { kind: "news", global: true, label: "Mundo em alerta · vigilância e controle", url: "https://news.google.com/rss/search?q=vigil%C3%A2ncia+OR+reconhecimento+facial+OR+censura+OR+controle+social&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
+  { kind: "news", global: true, label: "Mundo em alerta · crises e poder", url: "https://news.google.com/rss/search?q=crise+humanit%C3%A1ria+OR+san%C3%A7%C3%B5es+OR+golpe+de+Estado&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
 ];
 
 function normalizeXmlText(value: string) {
@@ -159,20 +162,20 @@ function parseRss(xml: string, source: FeedSource) {
     const description = readTag(block, "description");
     const pubDate = readTag(block, "pubDate");
     if (!title || !sourceUrl) return null;
-    if (!isRelevantToFocus(`${title} ${description}`, official)) return null;
+    if (!source.global && !isRelevantToFocus(`${title} ${description}`, official)) return null;
     return {
       botId: official ? "rua-fonte-oficial" : "rua-noticias",
       kind,
       sourceType: official ? "orgao_oficial" : "noticia_externa",
       sourceName,
       sourceUrl,
-      title: official ? `Comunicado oficial · ${title}` : `Notícia local · ${title}`,
+      title: official ? `Comunicado oficial · ${title}` : source.global ? `Mundo em alerta · ${title}` : `Notícia local · ${title}`,
       message: `${description.slice(0, 260)}${description.length > 260 ? "…" : ""} Leia a publicação original para contexto completo.`.trim(),
       level: "normal" as const,
       confidence: official ? 95 : 75,
       lat: null,
       lng: null,
-      neighborhood: "Bahia",
+      neighborhood: source.global ? "Mundo" : "Bahia",
       fingerprint: `rss:${sourceUrl}`,
       observedAt: pubDate && !Number.isNaN(Date.parse(pubDate)) ? new Date(pubDate).toISOString() : new Date().toISOString(),
       expiresAt: null,

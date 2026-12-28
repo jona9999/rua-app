@@ -1151,3 +1151,11 @@ input, textarea, select { border-radius: 16px !important; }
 .fd-card::before { content:""; position:absolute; inset:0 auto 0 0; width:3px; background:linear-gradient(var(--rua-ciano), var(--rua-verde)); opacity:.8; }
 a { color: #67e8f9; }
 ::selection { background: rgba(34,211,238,.35); }
+/* Cyberpunk R.U.A. */
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap');
+body { font-family: Rajdhani, Inter, sans-serif !important; }
+h1,h2,h3 { font-family: Rajdhani, sans-serif !important; text-transform: uppercase; letter-spacing: .04em; }
+small, .planet-picos-head span { font-family: 'Share Tech Mono', monospace; }
+.fd-card,.planet-picos,.planet-desastres { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); border-color: rgba(34,211,238,.45) !important; }
+.bug-fab { right: auto !important; left: 12px; bottom: auto !important; top: 12px; min-height: 34px; padding: 0 12px; font-size: 12px; background: rgba(4,18,34,.75) !important; color: #67e8f9 !important; border-color: rgba(103,232,249,.5) !important; backdrop-filter: blur(10px); }
+.bug-card { right: auto !important; left: 12px; bottom: auto !important; top: 54px; }
