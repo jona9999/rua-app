@@ -404,9 +404,9 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     zonasGuerra.forEach((z) => viewer.entities.add({
       id: `guerra:${z.nome}`, name: z.nome,
       position: Cesium.Cartesian3.fromDegrees(z.lng, z.lat, 30_000),
-      point: { pixelSize: 18, color: Cesium.Color.fromCssColorString("#dc2626"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
-      label: { text: "⚔", font: "15px Inter, sans-serif", pixelOffset: new Cesium.Cartesian2(0, -18), disableDepthTestDistance: Number.POSITIVE_INFINITY },
-      ellipse: { semiMajorAxis: 420_000, semiMinorAxis: 420_000, material: Cesium.Color.fromCssColorString("#dc2626").withAlpha(0.16), outline: true, outlineColor: Cesium.Color.fromCssColorString("#f87171") },
+      point: { pixelSize: 22, disableDepthTestDistance: Number.POSITIVE_INFINITY, color: Cesium.Color.fromCssColorString("#dc2626"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
+      label: { text: `⚔ ${z.nome.split(" ·")[0]}`, font: "bold 13px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#7f1d1d"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -22), disableDepthTestDistance: Number.POSITIVE_INFINITY },
+      ellipse: { semiMajorAxis: 650_000, semiMinorAxis: 650_000, height: 25_000, material: Cesium.Color.fromCssColorString("#dc2626").withAlpha(0.28), outline: true, outlineColor: Cesium.Color.fromCssColorString("#f87171") },
     }));
     if (props.vulnerabilityLayer) {
       props.vulnerabilityCountries.forEach((country) => {
