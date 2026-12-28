@@ -245,7 +245,7 @@ export default function Feed() {
         <button onClick={() => escolherAba("infraestrutura")}><span className="fd-rail-dot infra" />Cidade<b>{contagens.infraestrutura ?? 0}</b></button>
         <button onClick={() => escolherAba("comunidade")}><span className="fd-rail-dot social" />Comunidade<b>{contagens.comunidade ?? 0}</b></button>
         <a href="/comunidade">Social →</a>
-        <a href="/grupos">Grupos →</a> <a href="/batepapo">Bate-papo →</a> <a href="/reportar-bug">Reportar bug →</a>
+        <a href="/grupos">Grupos →</a> <a href="/batepapo">Bate-papo →</a> <a href="/reportar-bug">Reportar bug →</a> <a href="/risco-guerras">Risco de guerras →</a>
         <a href="/apresentacao">Apresentação →</a>
         <a href="/perfil">Meu perfil →</a>
       </div>

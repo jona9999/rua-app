@@ -17,6 +17,7 @@ import Composer from "@/components/Composer";
 import JarvisAssistant from "@/components/JarvisAssistant";
 import ReportarBug from "@/pages/ReportarBug";
 import Idioma from "@/components/Idioma";
+import RiscoGuerras from "@/pages/RiscoGuerras";
 
 function Router() {
   const { data: me, isLoading } = useMe();
@@ -38,6 +39,7 @@ function Router() {
       <Route path="/perfil" component={Perfil} />
       <Route path="/batepapo" component={BatePapo} />
       <Route path="/reportar-bug" component={ReportarBug} />
+      <Route path="/risco-guerras" component={RiscoGuerras} />
       <Route>
         <div className="flex items-center justify-center min-h-screen text-muted-foreground">
           <p>Página não encontrada</p>
