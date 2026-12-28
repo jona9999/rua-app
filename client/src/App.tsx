@@ -16,6 +16,7 @@ import BatePapo from "@/pages/BatePapo";
 import Composer from "@/components/Composer";
 import JarvisAssistant from "@/components/JarvisAssistant";
 import ReportarBug from "@/pages/ReportarBug";
+import Idioma from "@/components/Idioma";
 
 function Router() {
   const { data: me, isLoading } = useMe();
@@ -50,6 +51,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <Router />
+      <Idioma />
       <JarvisAssistant />
       <Composer />
       <Toaster />

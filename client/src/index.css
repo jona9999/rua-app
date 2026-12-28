@@ -1175,3 +1175,5 @@ small, .planet-picos-head span { font-family: 'Share Tech Mono', monospace; }
 .planet-picos-head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:baseline; }
 h1 { font-size: clamp(26px, 6vw, 40px); line-height: 1.05; }
 section { scroll-margin-top: 16px; }
+.idioma-seletor { position:fixed; right:12px; top:12px; z-index:60; display:flex; gap:6px; align-items:center; font-family:'Share Tech Mono',monospace; font-size:12px; background:rgba(4,18,34,.8); padding:6px 10px; border-radius:999px; border:1px solid rgba(103,232,249,.45); backdrop-filter:blur(10px); }
+.idioma-seletor select { background:transparent; color:inherit; border:0; }
