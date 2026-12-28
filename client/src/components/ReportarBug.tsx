@@ -10,7 +10,7 @@ export default function ReportarBug() {
   }
   return (
     <>
-      <button className="bug-fab" onClick={() => setAberto(!aberto)} aria-label="Reportar bug">🐛 Bug</button>
+      <button className="bug-fab" onClick={() => setAberto(!aberto)} aria-label="Reportar bug">Reportar bug</button>
       {aberto && (
         <div className="bug-card">
           <b>Reportar bug</b>

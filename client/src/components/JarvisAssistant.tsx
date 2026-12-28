@@ -406,7 +406,7 @@ export default function JarvisAssistant() {
                   {ouvindo ? "OUVINDO…" : falando ? "FALANDO…" : "ONLINE"}
                 </span>
               </div>
-              <p className="text-[10px] text-muted-foreground">Briefing de situação · voz inspirada no estilo JARVIS (vozes do aparelho)</p>
+              <p className="text-[10px] text-muted-foreground">Briefing de situação · voz calma e precisa, inspirada no Visão/JARVIS (vozes do aparelho)</p>
             </div>
             <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground" onClick={() => setMaximized((v) => !v)} aria-label="Maximizar">
               {maximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
