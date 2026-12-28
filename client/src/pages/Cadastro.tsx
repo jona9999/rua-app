@@ -63,7 +63,7 @@ export default function Cadastro() {
       const user = await res.json();
       localStorage.setItem("rua_user", JSON.stringify(user));
       toast({ title: "Bem-vindo de volta!", description: `Olá, ${user.username}!` });
-      navigate("/");
+      window.location.href = "/";
     } catch {
       toast({ title: "Erro ao entrar", description: "Usuário ou senha incorretos.", variant: "destructive" });
     } finally {
@@ -79,7 +79,7 @@ export default function Cadastro() {
       localStorage.setItem("rua_user", JSON.stringify(user));
       localStorage.setItem("rua_profile", JSON.stringify({ city: data.city, neighborhood: data.neighborhood, role: data.role, alerts: data.alerts }));
       toast({ title: "Cadastro realizado!", description: `Bem-vindo ao RUA, ${user.username}!` });
-      navigate("/");
+      window.location.href = "/";
     } catch {
       toast({ title: "Erro no cadastro", description: "Usuário já existe ou dados inválidos.", variant: "destructive" });
     } finally {
