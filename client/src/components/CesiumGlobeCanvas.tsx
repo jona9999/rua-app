@@ -313,7 +313,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
         viewer.entities.add({
           position: Cesium.Cartesian3.fromDegrees(pt.longitude, pt.latitude, 30_000),
           point: { pixelSize: 10, color: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString(weatherColor(pt, props.weatherLayer)), outlineWidth: 3 },
-          label: { text: `${{ cyclone: "🌀", earthquake: "🌍", tsunami: "🌊", flood: "🌧️", wildfire: "🔥", drought: "☀️", volcano: "🌋" }[event.kind]}`, font: "13px Inter, sans-serif", pixelOffset: new Cesium.Cartesian2(0, -16), disableDepthTestDistance: Number.POSITIVE_INFINITY },
+          label: { text: `${valor.toFixed(0)}°C`, font: "bold 12px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -18), disableDepthTestDistance: Number.POSITIVE_INFINITY },
         });
       });
     }
@@ -389,7 +389,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
           name: `${event.name} · ${event.source}`,
           position: Cesium.Cartesian3.fromDegrees(event.longitude, event.latitude, 18_000),
           point: { pixelSize: event.kind === "cyclone" ? 16 : 13, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
-          label: { text: `${{ cyclone: "🌀", earthquake: "🌍", tsunami: "🌊", flood: "🌧️", wildfire: "🔥", drought: "☀️", volcano: "🌋" }[event.kind]} ${event.name.slice(0, 34)}${event.severityText ? `\n${event.severityText.slice(0, 42)}` : ""}`, font: "bold 13px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -24), disableDepthTestDistance: Number.POSITIVE_INFINITY },
+          label: { text: `${{ cyclone: "🌀", earthquake: "🌍", tsunami: "🌊", flood: "🌧️", wildfire: "🔥", drought: "☀️", volcano: "🌋" }[event.kind]}`, font: "13px Inter, sans-serif", pixelOffset: new Cesium.Cartesian2(0, -16), disableDepthTestDistance: Number.POSITIVE_INFINITY },
         });
       });
     }
