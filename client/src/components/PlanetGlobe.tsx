@@ -273,7 +273,8 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
   const [geoError, setGeoError] = useState("");
   const [modoLocal, setModoLocal] = useState<"mundo" | "eu">("mundo");
   const [meuPonto, setMeuPonto] = useState<GlobalWeatherPoint | null>(null);
-  const nomeMeu = useNomeLocal(meuPonto?.latitude ?? null, meuPonto?.longitude ?? null);
+  const [minhaPosicao, setMinhaPosicao] = useState<{ lat: number; lng: number; precisao: number } | null>(null);
+  const nomeMeu = useNomeLocal(minhaPosicao?.lat ?? null, minhaPosicao?.lng ?? null);
   function ondeEstou() {
     setModoLocal("eu");
     if (!navigator.geolocation) { setGeoError("Este navegador não oferece localização."); return; }
@@ -285,10 +286,11 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
         return d < dm ? pt : melhor;
       }, null);
       setMeuPonto(perto);
+      setMinhaPosicao({ lat: coords.latitude, lng: coords.longitude, precisao: coords.accuracy });
       focusAt(coords.latitude, coords.longitude);
       setAltitude(0.5);
       globeRef.current?.pointOfView({ lat: coords.latitude, lng: coords.longitude, altitude: 0.5 }, 900);
-    }, () => setGeoError("Permita a localização para ver onde você está."), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    }, () => setGeoError("Permita a localização para ver onde você está."), { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
   }
   const mapCenter = useRef({ lat: 8, lng: 0 });
   const focusRing = useMemo(() => {
@@ -442,7 +444,7 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
         globeRef.current?.pointOfView({ lat: coords.latitude, lng: coords.longitude, altitude: 0.22 }, 900);
       },
       () => setGeoError("Permita a localização para focar sua região."),
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 },
     );
   }
 
@@ -542,7 +544,7 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
               {meuPonto ? (
                 <button onClick={() => { setSelectedPoint(meuPonto); globeRef.current?.pointOfView({ lat: meuPonto.latitude, lng: meuPonto.longitude, altitude: 0.5 }, 800); }}>
                   <strong>{meuPonto.temperatureC.toFixed(1)}°C · sensação {meuPonto.apparentTemperatureC.toFixed(1)}°C</strong>
-                  <small>{nomeMeu || "identificando seu local…"}</small>
+                  <small>{nomeMeu || "identificando seu local…"}{minhaPosicao ? ` · GPS ±${Math.round(minhaPosicao.precisao)} m · ${formatCoordinate(minhaPosicao.lat, minhaPosicao.lng)}` : ""}</small>
                   <small>{oQueAcontece(meuPonto)} · vento {meuPonto.windSpeedKmh.toFixed(0)} km/h</small>
                 </button>
               ) : <small>{geoError || "Toque em “Onde eu estou” e permita a localização."}</small>}
