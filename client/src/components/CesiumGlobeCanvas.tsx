@@ -395,6 +395,19 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       });
     }
 
+    // Zonas de conflito/tensão monitoradas (dados públicos, revisão manual)
+    const zonasGuerra = [
+      { nome: "Ucrânia · guerra ativa", lat: 48.4, lng: 31.2 }, { nome: "Gaza · conflito ativo", lat: 31.4, lng: 34.4 },
+      { nome: "Sudão · guerra civil", lat: 15.6, lng: 32.5 }, { nome: "Mianmar · conflito interno", lat: 21.9, lng: 95.9 },
+      { nome: "Estreito de Taiwan · tensão monitorada", lat: 24.5, lng: 119.5 }, { nome: "Mar do Sul da China · tensão monitorada", lat: 16.5, lng: 112.5 },
+    ];
+    zonasGuerra.forEach((z) => viewer.entities.add({
+      id: `guerra:${z.nome}`, name: z.nome,
+      position: Cesium.Cartesian3.fromDegrees(z.lng, z.lat, 30_000),
+      point: { pixelSize: 18, color: Cesium.Color.fromCssColorString("#dc2626"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
+      label: { text: "⚔", font: "15px Inter, sans-serif", pixelOffset: new Cesium.Cartesian2(0, -18), disableDepthTestDistance: Number.POSITIVE_INFINITY },
+      ellipse: { semiMajorAxis: 420_000, semiMinorAxis: 420_000, material: Cesium.Color.fromCssColorString("#dc2626").withAlpha(0.16), outline: true, outlineColor: Cesium.Color.fromCssColorString("#f87171") },
+    }));
     if (props.vulnerabilityLayer) {
       props.vulnerabilityCountries.forEach((country) => {
         const metric = country[props.vulnerabilityLayer!];

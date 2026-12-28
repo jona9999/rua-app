@@ -1165,3 +1165,6 @@ small, .planet-picos-head span { font-family: 'Share Tech Mono', monospace; }
 .planet-risco-mundial { display:grid; gap:4px; padding:14px 16px; border-radius:18px; background:linear-gradient(120deg, rgba(220,38,38,.22), rgba(4,18,34,.92)); border:1px solid rgba(248,113,113,.55); }
 .planet-risco-mundial b { font-family:'Share Tech Mono',monospace; color:#fca5a5; letter-spacing:.06em; }
 .planet-risco-mundial span { color:#e2e8f0; font-size:14px; }
+.bug-aba { max-width:640px; margin:0 auto; padding:28px 18px 120px; display:grid; gap:14px; }
+.bug-aba textarea { border-radius:16px; padding:14px; background:rgba(4,14,24,.9); color:inherit; border:1px solid rgba(103,232,249,.35); }
+.bug-aba button { min-height:52px; border-radius:16px; border:0; background:linear-gradient(90deg,#0891b2,#059669); color:white; font-weight:800; }

@@ -1,0 +1,20 @@
+import { useState } from "react";
+export default function ReportarBug() {
+  const [texto, setTexto] = useState("");
+  const [msg, setMsg] = useState("");
+  async function enviar() {
+    const r = await fetch("/api/bugs", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ descricao: texto, pagina: "aba-reportar-bug" }) });
+    setMsg(r.ok ? "Bug enviado. O agente de triagem cruza com os erros aprendidos e o Jon corrige." : "Não consegui enviar. Tenta de novo.");
+    if (r.ok) setTexto("");
+  }
+  return (
+    <main className="bug-aba">
+      <h1>Reportar bug</h1>
+      <p>Conta o que quebrou, em qual tela e o que você tentou fazer. Cada relato alimenta o self-healing da R.U.A. pra não repetir o mesmo erro.</p>
+      <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} placeholder="Ex: no globo, ao tocar num local, não mostra a cidade" />
+      <button disabled={texto.trim().length < 5} onClick={enviar}>Enviar relato</button>
+      {msg && <p>{msg}</p>}
+      <a href="/feed">← Voltar pro feed</a>
+    </main>
+  );
+}
