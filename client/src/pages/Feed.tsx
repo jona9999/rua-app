@@ -127,6 +127,8 @@ function MidiaFeed({ item }: { item: ItemFeed }) {
 
 export default function Feed() {
   const { memoria, atualizar, alternarLista, registrarCategoriaVista, apagarMemoria, exportarMemoria } = useMemoria();
+  const [ordenacao, setOrdenacao] = useState<"alta"|"novo"|"top">("alta");
+  const [votos, setVotos] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem("rua-votos") ?? "{}"); } catch { return {}; } });
   const [aba, setAba] = useState<CategoriaFeed | "tudo">("tudo");
   const [mostrarMemoria, setMostrarMemoria] = useState(false);
   const [novoRotulo, setNovoRotulo] = useState("");
@@ -192,6 +194,8 @@ export default function Feed() {
         const segueB = b.categoria !== "noticias" && memoria.categoriasSeguidas.includes(b.categoria as CategoriaFeed) ? 1 : 0;
         const distA = a.lat != null && a.lng != null ? distanciaKm(BASE.lat, BASE.lng, a.lat, a.lng) : 99999;
         const distB = b.lat != null && b.lng != null ? distanciaKm(BASE.lat, BASE.lng, b.lat, b.lng) : 99999;
+        if (ordenacao === "novo") return new Date(b.criadoEm).getTime() - new Date(a.criadoEm).getTime();
+        if (ordenacao === "top") return (votos[b.id] ?? 0) - (votos[a.id] ?? 0) || NIVEL_PESO[b.nivel] - NIVEL_PESO[a.nivel];
         return (
           NIVEL_PESO[b.nivel] - NIVEL_PESO[a.nivel] ||
           segueB - segueA ||
@@ -199,7 +203,7 @@ export default function Feed() {
           new Date(b.criadoEm).getTime() - new Date(a.criadoEm).getTime()
         );
       });
-  }, [ativos, aba, memoria]);
+  }, [ativos, aba, memoria, ordenacao, votos]);
 
   function escolherAba(id: CategoriaFeed | "tudo") {
     setAba(id);
@@ -213,6 +217,7 @@ export default function Feed() {
         <div>
           <p className="fd-eyebrow"><span className="fd-led" aria-hidden /> R.U.A. · FEED ORGANIZADO</p>
           <h1>Cada alerta no seu lugar</h1>
+        <div className="fd-ordenacao">{([["alta","Em alta"],["novo","Novo"],["top","Top"]] as const).map(([id,rotulo]) => <button key={id} className={ordenacao===id?"on":""} onClick={() => setOrdenacao(id)}>{rotulo}</button>)}</div>
           <p className="fd-sub">Infraestrutura, desastres, clima, política e comunidade separados — sem misturar.</p>
         </div>
         <button className="fd-memory-btn" onClick={() => setMostrarMemoria((v) => !v)} aria-expanded={mostrarMemoria}>
@@ -392,6 +397,7 @@ export default function Feed() {
           const segue = item.categoria !== "noticias" && memoria.categoriasSeguidas.includes(item.categoria as CategoriaFeed);
           return (
             <article key={item.id} className={`fd-card cat-${item.categoria} nivel-${item.nivel} ${lido ? "lido" : ""}`}>
+              <div className="fd-voto"><button aria-label="Votar a favor" onClick={() => { const v={...votos,[item.id]:(votos[item.id]??0)+1}; setVotos(v); localStorage.setItem("rua-votos",JSON.stringify(v)); }}>▲</button><b>{votos[item.id] ?? 0}</b><button aria-label="Votar contra" onClick={() => { const v={...votos,[item.id]:(votos[item.id]??0)-1}; setVotos(v); localStorage.setItem("rua-votos",JSON.stringify(v)); }}>▼</button></div>
               <div className="fd-card-top">
                 <span className="fd-avatar" aria-hidden>{(item.fonte || "R").trim().charAt(0).toUpperCase()}</span>
                 <span className="fd-fonte-nome">{item.fonte}{/defesa civil|inmet|gdacs|noaa|cemaden/i.test(item.fonte) ? " ✓ oficial" : ""}</span>
