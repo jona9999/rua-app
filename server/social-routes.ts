@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from "express";
+import { AGENTES, MCP_TOOLS, mcpCall, buscarRag } from "./agentes";
 import { randomUUID, createHash, timingSafeEqual } from "crypto";
 import { mkdirSync, writeFileSync, existsSync } from "fs";
 import path from "path";
@@ -312,6 +313,16 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
       db().prepare("INSERT INTO usuarios (nome, pontos, post_count) VALUES (?, 10, 0) ON CONFLICT(nome) DO UPDATE SET pontos = pontos + 10").run(pub.autor);
     }
     return res.json({ ok: true, real, pontos: real ? 10 : 0 });
+  });
+  app.get("/api/agentes", exigirLogin, (_req, res) => res.json({ agentes: AGENTES }));
+  app.post("/api/rag", exigirLogin, rateLimit(30, 60 * 1000), (req: any, res: Response) => res.json({ resultados: buscarRag(String(req.body?.pergunta ?? "")) }));
+  app.post("/api/mcp", exigirLogin, exigirAdmin, (req: any, res: Response) => {
+    const { id, method, params } = req.body ?? {};
+    try {
+      if (method === "tools/list") return res.json({ jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } });
+      if (method === "tools/call") return res.json({ jsonrpc: "2.0", id, result: mcpCall(params?.name, params?.arguments) });
+      return res.json({ jsonrpc: "2.0", id, error: { code: -32601, message: "Método não suportado" } });
+    } catch (e: any) { return res.json({ jsonrpc: "2.0", id, error: { code: -32000, message: e.message } }); }
   });
   app.get("/api/health", (_req, res) => res.json({ ok: true, servico: "R.U.A.", hora: new Date().toISOString() }));
   app.get("/api/diretrizes", (_req, res) => res.json({ diretrizes: DIRETRIZES_RESUMO }));

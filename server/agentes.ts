@@ -1,0 +1,57 @@
+// RAG + MCP + agentes da R.U.A. (sem custo, sem chave externa)
+// RAG: busca por termos sobre a memória do projeto (erros aprendidos,
+// segurança, relatório) + relatos de bug. Agentes usam esse contexto.
+// MCP: endpoint JSON-RPC com tools/list e tools/call.
+import { readFileSync, existsSync } from "fs";
+import { join } from "path";
+
+const DOCS = ["ERROS-APRENDIDOS.md", "SEGURANCA.md", "RELATORIO.md", "README-DEPLOY.md"];
+let indice: { doc: string; trecho: string }[] | null = null;
+
+function construirIndice() {
+  indice = [];
+  for (const doc of DOCS) {
+    const caminho = join(process.cwd(), doc);
+    if (!existsSync(caminho)) continue;
+    const texto = readFileSync(caminho, "utf8");
+    for (const bloco of texto.split(/\n(?=#{1,3} )|\n\n+/)) {
+      const trecho = bloco.trim();
+      if (trecho.length > 40) indice.push({ doc, trecho: trecho.slice(0, 600) });
+    }
+  }
+  return indice;
+}
+
+export function buscarRag(pergunta: string, limite = 5) {
+  const base = indice ?? construirIndice();
+  const termos = pergunta.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\W+/).filter((t) => t.length > 3);
+  return base
+    .map((item) => {
+      const alvo = item.trecho.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const score = termos.reduce((s, t) => s + (alvo.includes(t) ? 1 : 0), 0);
+      return { ...item, score };
+    })
+    .filter((i) => i.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limite);
+}
+
+export const AGENTES = [
+  { id: "briefing", nome: "Agente Briefing", funcao: "Resume o que está acontecendo, do crítico ao leve, com fonte e hora." },
+  { id: "triagem-bugs", nome: "Agente Triagem de Bugs", funcao: "Lê relatos, cruza com erros aprendidos (RAG) e sugere a correção sem repetir erro antigo." },
+  { id: "moderacao", nome: "Agente Moderação", funcao: "Sinaliza conteúdo forte/inapropriado pra revisão humana do admin." },
+  { id: "memoria", nome: "Agente Memória", funcao: "Registra cada erro corrigido no self-healing pra nunca repetir." },
+];
+
+export const MCP_TOOLS = [
+  { name: "rag_buscar", description: "Busca na memória do projeto (erros aprendidos, segurança, relatório)", inputSchema: { type: "object", properties: { pergunta: { type: "string" } }, required: ["pergunta"] } },
+  { name: "agentes_listar", description: "Lista os agentes da R.U.A.", inputSchema: { type: "object", properties: {} } },
+  { name: "erros_aprendidos", description: "Lista erros que o sistema já aprendeu a não repetir", inputSchema: { type: "object", properties: {} } },
+];
+
+export function mcpCall(nome: string, args: any) {
+  if (nome === "rag_buscar") return buscarRag(String(args?.pergunta ?? ""));
+  if (nome === "agentes_listar") return AGENTES;
+  if (nome === "erros_aprendidos") return buscarRag("erro tela preta globo build limite", 10);
+  throw new Error("Ferramenta desconhecida");
+}
