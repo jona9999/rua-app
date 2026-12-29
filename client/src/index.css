@@ -1190,3 +1190,11 @@ body.tema-claro .fd-card, body.tema-claro .planet-picos, body.tema-claro .planet
 body.tema-claro a { color: #0866ff; }
 .tema-botao { position:fixed; right:12px; top:58px; z-index:60; min-height:36px; padding:0 14px; border-radius:999px; border:1px solid rgba(103,232,249,.45); background:rgba(4,18,34,.85); color:#e2e8f0; font-weight:700; }
 body.tema-claro .tema-botao { background:#fff; color:#1c1e21; }
+
+/* Identidade Gemini R.U.A.: azul-marinho, ciano neon, laranja/vermelho alerta */
+:root{--rua-navy:#041226;--rua-ciano:#22d3ee;--rua-alerta:#f97316;--rua-critico:#ef4444}
+.fd-card{border-left:3px solid var(--rua-ciano)!important;box-shadow:0 0 18px rgba(34,211,238,.12)}
+.emergencia-rapida{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.emergencia-rapida a{flex:1;min-width:70px;text-align:center;padding:10px 6px;border-radius:12px;background:linear-gradient(135deg,#0b2239,#041226);border:1px solid rgba(34,211,238,.45);color:#e0faff;font-weight:700;text-decoration:none;box-shadow:0 0 12px rgba(34,211,238,.25)}
+.emergencia-rapida a b{display:block;font-size:18px;color:var(--rua-alerta)}
+.escala-calor{height:8px;border-radius:99px;background:linear-gradient(90deg,#22c55e,#eab308,#f97316,#ef4444)}
