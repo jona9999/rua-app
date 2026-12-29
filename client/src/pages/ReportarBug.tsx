@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 export default function ReportarBug() {
   const [texto, setTexto] = useState("");
   const [msg, setMsg] = useState("");
+  const [bugs, setBugs] = useState<any[]>([]);
+  useEffect(() => { fetch("/api/bugs", { credentials: "include" }).then((r) => r.ok ? r.json() : []).then((d) => setBugs(Array.isArray(d) ? d : d.bugs ?? [])).catch(() => {}); }, []);
   async function enviar() {
     const r = await fetch("/api/bugs", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ descricao: texto, pagina: "aba-reportar-bug" }) });
     setMsg(r.ok ? "Bug enviado. O agente de triagem cruza com os erros aprendidos e o Jon corrige." : "Não consegui enviar. Tenta de novo.");
@@ -14,6 +16,7 @@ export default function ReportarBug() {
       <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} placeholder="Ex: no globo, ao tocar num local, não mostra a cidade" />
       <button disabled={texto.trim().length < 5} onClick={enviar}>Enviar relato</button>
       {msg && <p>{msg}</p>}
+      {bugs.length > 0 && <section><h2>Relatos recebidos (admin)</h2>{bugs.map((b: any) => <article key={b.id}><b>{b.autor}</b> · {b.pagina}<p>{b.descricao}</p></article>)}</section>}
       <a href="/feed">← Voltar pro feed</a>
     </main>
   );

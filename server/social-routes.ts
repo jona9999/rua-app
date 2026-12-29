@@ -27,8 +27,14 @@ function salvarMidia(base64: string, mime: string): { url: string; tipo: string;
   const buffer = Buffer.from(base64, "base64");
   if (buffer.length > spec.maxMb * 1024 * 1024) return { erro: `Arquivo maior que ${spec.maxMb} MB.` };
   if (buffer.length < 12 || !spec.magic(buffer)) return { erro: "Arquivo não confere com o formato declarado." };
+  let limpo = buffer;
+  if (mime === "image/jpeg") { // remove EXIF/GPS (segmentos APP1)
+    const partes: Buffer[] = [buffer.subarray(0, 2)]; let i = 2;
+    while (i + 4 <= buffer.length && buffer[i] === 0xff && buffer[i + 1] !== 0xda) { const tam = buffer.readUInt16BE(i + 2) + 2; if (buffer[i + 1] !== 0xe1) partes.push(buffer.subarray(i, i + tam)); i += tam; }
+    partes.push(buffer.subarray(i)); limpo = Buffer.concat(partes);
+  }
   const nome = `${randomUUID()}.${spec.ext}`;
-  writeFileSync(path.join(UPLOADS, nome), buffer);
+  writeFileSync(path.join(UPLOADS, nome), limpo);
   return { url: `/uploads/${nome}`, tipo: spec.tipo, buffer };
 }
 

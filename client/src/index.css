@@ -1198,3 +1198,8 @@ body.tema-claro .tema-botao { background:#fff; color:#1c1e21; }
 .emergencia-rapida a{flex:1;min-width:70px;text-align:center;padding:10px 6px;border-radius:12px;background:linear-gradient(135deg,#0b2239,#041226);border:1px solid rgba(34,211,238,.45);color:#e0faff;font-weight:700;text-decoration:none;box-shadow:0 0 12px rgba(34,211,238,.25)}
 .emergencia-rapida a b{display:block;font-size:18px;color:var(--rua-alerta)}
 .escala-calor{height:8px;border-radius:99px;background:linear-gradient(90deg,#22c55e,#eab308,#f97316,#ef4444)}
+html.tema-claro body, body.tema-claro { background:#f0f2f5 !important; color:#1c1e21 !important; }
+body.tema-claro .fd-card, body.tema-claro section, body.tema-claro article { background:#fff !important; color:#1c1e21 !important; }
+body.tema-claro h1, body.tema-claro h2, body.tema-claro h3, body.tema-claro p, body.tema-claro span, body.tema-claro b { color:#1c1e21 !important; }
+body.tema-claro input, body.tema-claro textarea, body.tema-claro select { background:#fff !important; color:#1c1e21 !important; border-color:#ccd0d5 !important; }
+body.tema-claro .emergencia-rapida a { background:#fff; color:#1c1e21; }

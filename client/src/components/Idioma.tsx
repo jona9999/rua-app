@@ -19,7 +19,7 @@ export default function Idioma() {
   }
   return (
     <>
-    <button className="tema-botao" onClick={() => { document.body.classList.toggle("tema-claro"); localStorage.setItem("rua-tema", document.body.classList.contains("tema-claro") ? "claro" : "noturno"); }}>Tema</button>
+    <button className="tema-botao" onClick={() => { const claro = document.body.classList.toggle("tema-claro"); document.documentElement.classList.toggle("tema-claro", claro); localStorage.setItem("rua-tema", claro ? "claro" : "noturno"); }}>Tema</button>
     <label className="idioma-seletor">Idioma
       <select defaultValue={localStorage.getItem("rua-idioma") ?? "pt"} onChange={(e) => aplicar(e.target.value)}>
         {IDIOMAS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
