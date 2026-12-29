@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import path from "path";
 import { log } from "./index";
+import { salvarNoTurso } from "./turso";
 
 const DB_PATH = path.join(process.cwd(), "rua_cidade.db");
 
@@ -128,7 +129,11 @@ function initDb(): Database.Database {
 
   const colunasPub = (instance.prepare("PRAGMA table_info(publicacoes)").all() as any[]).map((c) => c.name);
   if (colunasPub.length && !colunasPub.includes("validada")) instance.exec("ALTER TABLE publicacoes ADD COLUMN validada INTEGER DEFAULT 0");
+  setInterval(() => { try { salvarNoTurso(() => instance.serialize()); } catch {} }, 60000);
+  setTimeout(() => { try { salvarNoTurso(() => instance.serialize()); } catch {} }, 15000);
   log("🚀 RUA Sistema: Online e Protegido. (Self-Healing DB ativo)", "db");
+  setInterval(() => { try { salvarNoTurso(() => instance.serialize()); } catch {} }, 60000);
+  setTimeout(() => { try { salvarNoTurso(() => instance.serialize()); } catch {} }, 15000);
   return instance;
 }
 
