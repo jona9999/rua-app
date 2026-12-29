@@ -301,7 +301,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
   // Acesso admin do dono por link secreto (só o hash fica no código).
   app.get("/api/admin-acesso", rateLimit(5, 15 * 60 * 1000), (req, res) => {
     const chave = String(req.query.chave ?? "");
-    const esperado = Buffer.from("96c4331af54bf671c8396025aa61cda5da6ec972b89ee0a7851a0ab71789bd67", "hex");
+    const esperado = Buffer.from("e3c5274598f64defec33f5a45694350fc6b3f14a5d49045e00473dc61c1584b5", "hex");
     const calculado = createHash("sha256").update(chave).digest();
     if (calculado.length !== esperado.length || !timingSafeEqual(calculado, esperado)) return res.status(403).send("Acesso negado");
     let admin = db().prepare("SELECT * FROM users WHERE username = 'jonqls'").get() as any;
