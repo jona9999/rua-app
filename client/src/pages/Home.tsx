@@ -212,7 +212,7 @@ export default function Home() {
         <div className="ops-brand">
           <button className="mobile-menu" aria-label="Abrir menu"><Menu /></button>
           <div className="rua-mark"><span>R</span><span>U</span><span>A</span></div>
-          <div><h1>RUA</h1><p>REDE URBANA DE ALERTAS</p></div>
+          <div><h1>RUA</h1><p>REDE URBANA DE AÇÃO</p></div>
         </div>
         <div className="ops-header-title">{focusLabel} <span>/</span> MONITORAMENTO GLOBAL</div>
         <div className="ops-actions">
