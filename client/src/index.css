@@ -1175,7 +1175,7 @@ small, .planet-picos-head span { font-family: 'Share Tech Mono', monospace; }
 .planet-picos-head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:baseline; }
 h1 { font-size: clamp(26px, 6vw, 40px); line-height: 1.05; }
 section { scroll-margin-top: 16px; }
-.idioma-seletor { position:fixed; right:12px; top:12px; z-index:60; display:flex; gap:6px; align-items:center; font-family:'Share Tech Mono',monospace; font-size:12px; background:rgba(4,18,34,.8); padding:6px 10px; border-radius:999px; border:1px solid rgba(103,232,249,.45); backdrop-filter:blur(10px); }
+.idioma-seletor { position:static; display:flex; gap:6px; align-items:center; font-family:'Share Tech Mono',monospace; font-size:12px; background:rgba(4,18,34,.8); padding:6px 10px; border-radius:999px; border:1px solid rgba(103,232,249,.45); backdrop-filter:blur(10px); }
 .idioma-seletor select { background:transparent; color:inherit; border:0; }
 .fd-ordenacao { display:flex; gap:8px; margin-top:12px; }
 .fd-ordenacao button { min-height:40px; padding:0 16px; border-radius:999px; border:1px solid rgba(103,232,249,.4); background:rgba(4,18,34,.7); color:inherit; font-weight:700; }
@@ -1188,7 +1188,7 @@ section { scroll-margin-top: 16px; }
 body.tema-claro { background: #f0f2f5 !important; color: #1c1e21 !important; }
 body.tema-claro .fd-card, body.tema-claro .planet-picos, body.tema-claro .planet-desastres { background: #ffffff !important; color: #1c1e21 !important; border-color: #dddfe2 !important; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 body.tema-claro a { color: #0866ff; }
-.tema-botao { position:fixed; right:12px; top:58px; z-index:60; min-height:36px; padding:0 14px; border-radius:999px; border:1px solid rgba(103,232,249,.45); background:rgba(4,18,34,.85); color:#e2e8f0; font-weight:700; }
+.tema-botao { position:static; margin-bottom:10px; min-height:36px; padding:0 14px; border-radius:999px; border:1px solid rgba(103,232,249,.45); background:rgba(4,18,34,.85); color:#e2e8f0; font-weight:700; }
 body.tema-claro .tema-botao { background:#fff; color:#1c1e21; }
 
 /* Identidade Gemini R.U.A.: azul-marinho, ciano neon, laranja/vermelho alerta */
