@@ -47,6 +47,10 @@ export function log(message: string, source = "express") {
 }
 
 app.use((req, res, next) => {
+  if (["POST","PATCH","PUT","DELETE"].includes(req.method)) res.on("finish", () => { if (res.statusCode < 400) setTimeout(() => (globalThis as any).__ruaSalvar?.(), 500); });
+  next();
+});
+app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
   let capturedJsonResponse: Record<string, any> | undefined = undefined;
