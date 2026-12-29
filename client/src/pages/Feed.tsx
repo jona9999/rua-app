@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bell, BellOff, Bookmark, BookmarkCheck, Brain, Building2, Check, CloudSun,
@@ -128,7 +128,9 @@ function MidiaFeed({ item }: { item: ItemFeed }) {
 export default function Feed() {
   const { memoria, atualizar, alternarLista, registrarCategoriaVista, apagarMemoria, exportarMemoria } = useMemoria();
   const [ordenacao, setOrdenacao] = useState<"alta"|"novo"|"top">("alta");
-  const [votos, setVotos] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem("rua-votos") ?? "{}"); } catch { return {}; } });
+  const [votos, setVotos] = useState<Record<string, number>>({});
+  useEffect(() => { fetch("/api/votos", { credentials: "include" }).then((r) => r.ok ? r.json() : {}).then(setVotos).catch(() => {}); }, []);
+  const votar = (id: string, valor: number) => { setVotos((v) => ({ ...v, [id]: (v[id] ?? 0) + valor })); fetch("/api/votos", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ item: id, valor }) }).then((r) => r.json()).then((d) => { if (d.total !== undefined) setVotos((v) => ({ ...v, [id]: d.total })); }).catch(() => {}); };
   const [aba, setAba] = useState<CategoriaFeed | "tudo">("tudo");
   const [mostrarMemoria, setMostrarMemoria] = useState(false);
   const [novoRotulo, setNovoRotulo] = useState("");
@@ -397,7 +399,7 @@ export default function Feed() {
           const segue = item.categoria !== "noticias" && memoria.categoriasSeguidas.includes(item.categoria as CategoriaFeed);
           return (
             <article key={item.id} className={`fd-card cat-${item.categoria} nivel-${item.nivel} ${lido ? "lido" : ""}`}>
-              <div className="fd-voto"><button aria-label="Votar a favor" onClick={() => { const v={...votos,[item.id]:(votos[item.id]??0)+1}; setVotos(v); localStorage.setItem("rua-votos",JSON.stringify(v)); }}>▲</button><b>{votos[item.id] ?? 0}</b><button aria-label="Votar contra" onClick={() => { const v={...votos,[item.id]:(votos[item.id]??0)-1}; setVotos(v); localStorage.setItem("rua-votos",JSON.stringify(v)); }}>▼</button></div>
+              <div className="fd-voto"><button aria-label="Votar a favor" onClick={() => votar(item.id, 1)}>▲</button><b>{votos[item.id] ?? 0}</b><button aria-label="Votar contra" onClick={() => votar(item.id, -1)}>▼</button></div>
               <div className="fd-card-top">
                 <span className="fd-avatar" aria-hidden>{(item.fonte || "R").trim().charAt(0).toUpperCase()}</span>
                 <span className="fd-fonte-nome">{item.fonte}{/defesa civil|inmet|gdacs|noaa|cemaden/i.test(item.fonte) ? " ✓ oficial" : ""}</span>

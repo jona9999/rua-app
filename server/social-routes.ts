@@ -89,22 +89,6 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
   });
 
   // Conta restaurável: o disco free apaga o banco a cada deploy; o aparelho guarda a prova.
-  app.post("/api/restaurar-conta", rateLimit(20, 15 * 60 * 1000), (req: Request, res: Response) => {
-    const { username, prova } = req.body ?? {};
-    if (!username || !prova || String(prova).length < 32) return res.status(400).json({ error: "Dados inválidos" });
-    if (["jonqls","admin","rua","r.u.a.a.i"].includes(String(username).trim().toLowerCase())) return res.status(403).json({ error: "Nome reservado" });
-    let row = db().prepare("SELECT * FROM users WHERE lower(username) = lower(?)").get(String(username).trim()) as any;
-    if (!row) {
-      const id = randomUUID();
-      const handle = String(username).trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").slice(0, 24);
-      db().prepare("INSERT INTO users (id, username, password, handle) VALUES (?, ?, ?, ?)").run(id, String(username).trim(), hashSenha(String(prova)), handle);
-      row = db().prepare("SELECT * FROM users WHERE id = ?").get(id);
-    } else if (!verificarSenha(String(prova), row.password)) {
-      return res.status(401).json({ error: "Credenciais inválidas" });
-    }
-    criarSessao(res, row.id);
-    return res.json(linhaParaUsuario(row));
-  });
   app.post("/api/logout", (req, res) => { encerrarSessao(req, res); res.json({ ok: true }); });
   app.get("/api/me", (req, res) => {
     const usuario = usuarioDaRequisicao(req);
@@ -205,10 +189,27 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     res.json(pubs);
   });
 
+  app.get("/api/votos", exigirLogin, (_req, res) => {
+    db().exec("CREATE TABLE IF NOT EXISTS votos_feed (item_id TEXT NOT NULL, username TEXT NOT NULL, valor INTEGER NOT NULL, PRIMARY KEY (item_id, username))");
+    const rows = db().prepare("SELECT item_id, SUM(valor) AS total FROM votos_feed GROUP BY item_id").all() as any[];
+    res.json(Object.fromEntries(rows.map((r) => [r.item_id, r.total])));
+  });
+  app.post("/api/votos", exigirLogin, rateLimit(120, 60 * 1000), (req: Request, res: Response) => {
+    const usuario = (req as any).usuario as UsuarioSessao;
+    const item = String(req.body?.item ?? "").slice(0, 200); const valor = req.body?.valor === -1 ? -1 : 1;
+    if (!item) return res.status(400).json({ error: "item obrigatório" });
+    db().exec("CREATE TABLE IF NOT EXISTS votos_feed (item_id TEXT NOT NULL, username TEXT NOT NULL, valor INTEGER NOT NULL, PRIMARY KEY (item_id, username))");
+    db().prepare("INSERT INTO votos_feed (item_id, username, valor) VALUES (?, ?, ?) ON CONFLICT(item_id, username) DO UPDATE SET valor = excluded.valor").run(item, usuario.username, valor);
+    const total = (db().prepare("SELECT COALESCE(SUM(valor),0) AS t FROM votos_feed WHERE item_id = ?").get(item) as any).t;
+    res.json({ item, total });
+  });
+
   app.post("/api/publicacoes/:id/denunciar", exigirLogin, (req: Request, res: Response) => {
     const usuario = (req as any).usuario as UsuarioSessao;
     const pub = db().prepare("SELECT p.*, u.username AS autor FROM publicacoes p JOIN users u ON u.id = p.user_id WHERE p.id = ?").get(req.params.id) as any;
     if (!pub) return res.status(404).json({ error: "Publicação não encontrada" });
+    const ja = db().prepare("SELECT id FROM denuncias_conteudo WHERE publicacao_id = ? AND denunciante_id = ?").get(pub.id, usuario.id);
+    if (ja) return res.json({ ok: true, jaDenunciou: true });
     db().prepare("INSERT INTO denuncias_conteudo (id, publicacao_id, denunciante_id, motivo) VALUES (?, ?, ?, ?)")
       .run(randomUUID(), pub.id, usuario.id, String(req.body?.motivo ?? "conteúdo inapropriado").slice(0, 200));
     const total = (db().prepare("SELECT COUNT(*) AS n FROM denuncias_conteudo WHERE publicacao_id = ?").get(pub.id) as any).n;

@@ -118,8 +118,8 @@ const GRUPOS_SEED: Omit<Grupo, "membros">[] = [
 
 const SOCIAL_SEED = [
   {
-    id: "sp-1", autor: "Defesa Civil Mulungu", grupoId: "g-defesa",
-    conteudo: "🚨 ALERTA: O Rio Ipojuca está com nível elevado após as chuvas desta semana. Famílias da Beira Rio, fiquem atentas e mantenham contato com a vizinhança. Em caso de emergência, ligue 199.",
+    id: "sp-1", autor: "Exemplo R.U.A. (simulação)", grupoId: "g-defesa",
+    conteudo: "[EXEMPLO] Alerta simulado: rio com nível elevado está com nível elevado após as chuvas desta semana. Famílias da Beira Rio, fiquem atentas e mantenham contato com a vizinhança. Em caso de emergência, ligue 199.",
     imagemUrl: null, likes: 34,
     created_at: new Date(Date.now() - 1 * 3600 * 1000).toISOString(),
   },
