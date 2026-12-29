@@ -5,3 +5,4 @@
 4. Overlay 2D sobre Cesium dessincroniza o touch. Só entidades Cesium.
 5. Open-Meteo no IP compartilhado estoura limite diário. Grade direto do navegador do usuário.
 6. Build sem devDependencies falha no Render. Build command com --include=dev.
+7. Conta "não entra": jonqls é reservado no cadastro e admin entra pelo link secreto; depois disso definir senha em Configurações. Backup Turso salva a cada alteração (não só por minuto) pra conta não sumir em deploy.
