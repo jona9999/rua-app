@@ -113,7 +113,7 @@ export default function Cadastro() {
         <GraficoSeletor />
         <div className="cadastro-layout flex-1 flex items-center justify-center px-4 py-12">
         <section className="cadastro-story" aria-label="O que você pode fazer na RUA">
-          <span className="cadastro-kicker"><span /> REDE URBANA DE ALERTAS</span>
+          <span className="cadastro-kicker"><span /> REDE URBANA DE AÇÃO</span>
           <h2>Veja. Registre.<br /><strong>Cuide da sua cidade.</strong></h2>
           <p>Uma conta conecta seus relatos ao mapa vivo da sua região e ajuda a equipe a entender onde agir primeiro.</p>
           <div className="cadastro-feature"><span><MapPin /></span><div><b>Registre com localização</b><small>Problemas visíveis na rua, sem perder o ponto.</small></div></div>
@@ -126,7 +126,7 @@ export default function Cadastro() {
               Acesso à plataforma
             </CardTitle>
             <p className="text-xs text-muted-foreground text-center">
-              Entre ou crie sua conta para contribuir com a cidade
+              R.U.A. — Rede Urbana de Ação. Entre ou crie sua conta para contribuir com a cidade
             </p>
           </CardHeader>
 
