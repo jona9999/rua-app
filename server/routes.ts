@@ -13,6 +13,7 @@ import { fetchGlobalHazards, type GlobalHazards } from "./global-hazards";
 import { fetchGlobalVulnerabilities } from "./global-vulnerabilities";
 import { fetchClimateOutlook } from "./climate-outlook";
 import { fetchMarine } from "./marine";
+import { fetchAgroClima } from "./agro";
 import { registerSocialRoutes } from "./social-routes";
 import { exigirLogin } from "./auth";
 import { getDb } from "./db";
@@ -206,6 +207,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     } catch {
       res.status(503).json({ error: "Índice ENSO do NOAA temporariamente indisponível" });
     }
+  });
+
+  app.get("/api/agro-clima", exigirLogin, async (req, res) => {
+    const lat = Number(req.query.lat), lng = Number(req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return res.status(400).json({ error: "Coordenadas inválidas" });
+    try { res.json(await fetchAgroClima(lat, lng)); } catch { res.status(503).json({ error: "Clima do Agro temporariamente indisponível" }); }
   });
 
   app.get("/api/marine", async (_req, res) => {

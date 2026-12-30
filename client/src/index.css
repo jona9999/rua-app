@@ -1467,3 +1467,25 @@ body:not(.tema-claro) [data-testid="jarvis-panel"]{clip-path:var(--corte);border
 .planet-desastres-lista strong,.planet-desastres-lista small{display:block;min-width:0;overflow-wrap:break-word}
 .planet-desastres-lista button{display:block!important;text-align:left}
 .planet-desastres-lista strong,.planet-desastres-lista small{margin:2px 0}
+
+/* AGRO — fiel à prévia aprovada */
+.agro-sub{letter-spacing:.35em;text-align:center;color:#a5f3fc;font-size:12px;margin:0}
+.agro-local svg{color:#22d3ee}
+.agro-busca{display:flex;gap:8px}.agro-busca input{flex:1;padding:13px;background:#041226;color:#e2f4ff;border:1px solid rgba(103,232,249,.35);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));font:inherit}
+.agro-alerta{padding:12px 14px;background:rgba(249,115,22,.14);border:1px solid rgba(249,115,22,.6);color:#fed7aa;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));margin:0}
+.agro-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.agro-chips button{flex:0 0 auto;min-height:44px;padding:0 16px;background:rgba(4,18,38,.9);color:#a5c8dd;border:1px solid rgba(103,232,249,.4);font-weight:800;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+.agro-chips button.on{background:linear-gradient(90deg,#22d3ee,#67e8f9);color:#041226;box-shadow:0 0 18px rgba(34,211,238,.55)}
+.agro-card{display:grid;background:linear-gradient(160deg,rgba(14,42,66,.95),rgba(4,18,38,.97));border:1px solid rgba(34,211,238,.55);box-shadow:0 0 22px rgba(34,211,238,.2);clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));overflow:hidden}
+.agro-foto{position:relative}.agro-foto img{width:100%;height:210px;object-fit:cover;display:block;clip-path:polygon(0 0,100% 0,100% calc(100% - 34px),0 100%)}
+.agro-selo{position:absolute;left:14px;bottom:26px;padding:9px 16px;font-weight:900;letter-spacing:.06em;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+.agro-selo.ok{background:linear-gradient(90deg,#22c55e,#4ade80);color:#04150a;box-shadow:0 0 20px rgba(34,197,94,.6)}
+.agro-selo.meio{background:linear-gradient(90deg,#f97316,#fb923c);color:#1a0d02;box-shadow:0 0 20px rgba(249,115,22,.6)}
+.agro-selo.nao{background:linear-gradient(90deg,#ef4444,#f87171);color:#1a0202;box-shadow:0 0 20px rgba(239,68,68,.6)}
+.agro-info{padding:6px 18px 18px}.agro-info h2{margin:4px 0;color:#f0fbff;font-size:28px}.agro-info p{color:#c7e6f5;margin:6px 0}.agro-risco{color:#fed7aa!important}
+.agro-cal{display:grid;gap:10px}.agro-cal h2{color:#f0fbff;margin:0;font-size:19px}
+.agro-meses{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.agro-mes{display:grid;justify-items:center;padding:9px 2px;border:1px solid rgba(103,232,249,.3);clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
+.agro-mes.bom{background:rgba(34,197,94,.22);color:#bbf7d0}.agro-mes.medio{background:rgba(234,179,8,.18);color:#fef08a}.agro-mes.ruim{background:rgba(239,68,68,.14);color:#fecaca}
+.agro-mes.atual{outline:2px solid #22d3ee;box-shadow:0 0 14px rgba(34,211,238,.5)}
+body.tema-claro .agro-info p,body.tema-claro .agro-cal h2{color:#1c1e21}

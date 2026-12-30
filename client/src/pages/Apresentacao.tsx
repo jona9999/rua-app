@@ -147,7 +147,8 @@ export default function Apresentacao() {
               <p>🌊 <strong>Aviso costeiro</strong> para a sua cidade. Siga as orientações oficiais e conheça o ponto de fuga mais próximo.</p>
             </div>
           </div>
-          <ul className="apr-list">
+          <p className="apr-lead">🌱 <strong>Agro:</strong> aba que cruza a localização da pessoa com temperatura e previsão de chuva (Open-Meteo, até 16 dias) e o histórico climático do local pra dizer, cultura por cultura (milho, feijão, mandioca, café, banana, palma…), se é hora de plantar — selo PLANTAR AGORA / ESPERAR CHUVA / FORA DE ÉPOCA com os motivos e calendário anual. Orientação, não garantia de colheita.</p>
+        <ul className="apr-list">
             <li><BellRing aria-hidden /> <span><strong>No site/app:</strong> banner e notificação pra quem está na região afetada.</span></li>
             <li><MessageCircle aria-hidden /> <span><strong>No WhatsApp:</strong> mensagem curta e clara, só pra quem optou por receber, por bairro/cidade.</span></li>
             <li><ShieldCheck aria-hidden /> <span><strong>Com validação:</strong> nada de boato — alerta só sai com fonte oficial conferida.</span></li>

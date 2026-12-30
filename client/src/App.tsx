@@ -15,6 +15,7 @@ import Perfil from "@/pages/Perfil";
 import BatePapo from "@/pages/BatePapo";
 import Comunidades from "@/pages/Comunidades";
 import Denuncias from "@/pages/Denuncias";
+import Agro from "@/pages/Agro";
 import Composer from "@/components/Composer";
 import JarvisAssistant from "@/components/JarvisAssistant";
 import ReportarBug from "@/pages/ReportarBug";
@@ -43,6 +44,7 @@ function Router() {
       <Route path="/comunidades" component={Comunidades} />
       <Route path="/comunidades/:id" component={Comunidades} />
       <Route path="/denuncias" component={Denuncias} />
+      <Route path="/agro" component={Agro} />
       <Route path="/reportar-bug" component={ReportarBug} />
       <Route path="/risco-guerras" component={RiscoGuerras} />
       <Route path="/configuracoes" component={Configuracoes} />
