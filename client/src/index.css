@@ -1521,3 +1521,18 @@ body.tema-claro .agro-info p,body.tema-claro .agro-cal h2{color:#1c1e21}
 .agro-grade th:first-child{width:34%}
 .agro-grade tbody th button{font-size:12px;gap:4px;padding:0 4px;overflow:hidden}
 .agro-grade .agro-chip-ico{font-size:18px}
+
+/* AGRO v3 — uma planta por vez, época exata, tabela organizada */
+.agro-chips{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;overflow:visible}
+.agro-chips button{min-width:0;padding:10px 2px;font-size:11px;line-height:1.1;min-height:72px}
+.agro-chip-ico{font-size:28px}
+.agro-epoca{font-size:17px;color:#a5f3fc!important}.agro-epoca b{color:#4ade80;font-size:19px}
+.agro-janela{padding:10px 12px;background:rgba(34,197,94,.12);border:1px solid rgba(74,222,128,.45);color:#dcfce7!important;font-weight:700;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+.agro-colheita{color:#fde68a!important;font-weight:700}
+.agro-legenda{color:#a5c8dd;margin:0;font-size:13px}.agro-legenda .lg.bom{color:#4ade80}.agro-legenda .lg.medio{color:#facc15}.agro-legenda .lg.ruim{color:#f87171}
+.agro-meses{grid-template-columns:repeat(4,1fr);gap:7px}
+.agro-mes{padding:12px 2px;font-size:14px}.agro-mes b{text-transform:uppercase;letter-spacing:.08em}.agro-mes small{font-size:11px;opacity:.9}
+.agro-vertodas{width:100%;min-height:52px;font-weight:900;letter-spacing:.04em;color:#041226;background:linear-gradient(90deg,#22d3ee,#67e8f9);border:0;cursor:pointer;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));box-shadow:0 0 18px rgba(34,211,238,.4)}
+.agro-grade{border-spacing:2px}.agro-grade tbody tr:nth-child(even) td{filter:brightness(1.25)}
+.agro-grade td{font-size:14px;padding:9px 0}.agro-grade thead th.atual{color:#22d3ee;text-decoration:underline}
+body.tema-claro .agro-janela{color:#14532d!important}body.tema-claro .agro-epoca{color:#155e75!important}

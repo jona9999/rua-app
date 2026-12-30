@@ -3,18 +3,18 @@ import { ChevronLeft, CloudRain, MapPin, Sprout, Thermometer } from "lucide-reac
 import BottomNav from "@/components/BottomNav";
 
 // Culturas: conhecimento agronômico geral (faixas Embrapa) — orientação, não garantia.
-type Cultura = { icone: string; id: string; nome: string; foto: string; tempMin: number; tempMax: number; chuvaMin10d: number; chuvaCiclo: string; ciclo: string; meses: number[]; risco: string };
+type Cultura = { icone: string; id: string; nome: string; foto: string; tempMin: number; tempMax: number; chuvaMin10d: number; chuvaCiclo: string; ciclo: string; meses: number[]; cicloDias: [number, number]; risco: string };
 const CULTURAS: Cultura[] = [
-  { icone: "🌽", id: "milho", nome: "Milho", foto: "/agro/milho.webp", tempMin: 20, tempMax: 30, chuvaMin10d: 25, chuvaCiclo: "400–600 mm no ciclo", ciclo: "90–120 dias", meses: [10, 11, 0, 1], risco: "Seca na floração derruba a produção." },
-  { icone: "🫘", id: "feijao", nome: "Feijão", foto: "/agro/horta.webp", tempMin: 18, tempMax: 28, chuvaMin10d: 20, chuvaCiclo: "300–450 mm no ciclo", ciclo: "70–90 dias", meses: [10, 11, 0, 3, 4], risco: "Excesso de chuva apodrece a raiz." },
-  { icone: "🌿", id: "mandioca", nome: "Mandioca", foto: "/agro/horta.webp", tempMin: 20, tempMax: 32, chuvaMin10d: 15, chuvaCiclo: "500–800 mm no ciclo", ciclo: "10–14 meses", meses: [9, 10, 11, 0, 1, 2], risco: "Solo encharcado apodrece a maniva." },
-  { icone: "☕", id: "cafe", nome: "Café", foto: "/agro/cafe.webp", tempMin: 18, tempMax: 26, chuvaMin10d: 25, chuvaCiclo: "1.200–1.800 mm/ano", ciclo: "perene, colheita anual", meses: [10, 11, 0], risco: "Geada e calor acima de 30°C prejudicam." },
-  { icone: "🍌", id: "banana", nome: "Banana", foto: "/agro/banana.webp", tempMin: 22, tempMax: 32, chuvaMin10d: 35, chuvaCiclo: "1.200 mm+/ano, sem seca longa", ciclo: "12–15 meses", meses: [9, 10, 11, 0, 1, 2], risco: "Seca e frio travam o cacho." },
-  { icone: "🌵", id: "palma", nome: "Palma forrageira", foto: "/agro/horta.webp", tempMin: 20, tempMax: 35, chuvaMin10d: 5, chuvaCiclo: "300–600 mm/ano, aguenta seca", ciclo: "perene", meses: [8, 9, 10, 11], risco: "Excesso de água apodrece a raquete." },
-  { icone: "🌱", id: "capim", nome: "Capim / pastagem", foto: "/agro/milho.webp", tempMin: 20, tempMax: 32, chuvaMin10d: 25, chuvaCiclo: "600 mm+/ano", ciclo: "perene", meses: [10, 11, 0, 1], risco: "Plantio sem chuva = semente perdida." },
-  { icone: "🍅", id: "tomate", nome: "Tomate", foto: "/agro/horta.webp", tempMin: 18, tempMax: 28, chuvaMin10d: 15, chuvaCiclo: "400–600 mm, irrigação ajuda", ciclo: "90–120 dias", meses: [2, 3, 4, 7, 8], risco: "Chuva forte traz doença na folha." },
-  { icone: "🧅", id: "cebola", nome: "Cebola", foto: "/agro/horta.webp", tempMin: 15, tempMax: 26, chuvaMin10d: 15, chuvaCiclo: "350–500 mm no ciclo", ciclo: "120–150 dias", meses: [2, 3, 4], risco: "Calor forte forma bulbo pequeno." },
-  { icone: "🎃", id: "abobora", nome: "Abóbora", foto: "/agro/horta.webp", tempMin: 20, tempMax: 32, chuvaMin10d: 20, chuvaCiclo: "400–600 mm no ciclo", ciclo: "90–120 dias", meses: [9, 10, 11, 0, 1], risco: "Geada mata a planta nova." },
+  { icone: "🌽", id: "milho", nome: "Milho", foto: "/agro/milho.webp", tempMin: 20, tempMax: 30, chuvaMin10d: 25, chuvaCiclo: "400–600 mm no ciclo", ciclo: "90–120 dias", meses: [10, 11, 0, 1], cicloDias: [90, 120], risco: "Seca na floração derruba a produção." },
+  { icone: "🫘", id: "feijao", nome: "Feijão", foto: "/agro/horta.webp", tempMin: 18, tempMax: 28, chuvaMin10d: 20, chuvaCiclo: "300–450 mm no ciclo", ciclo: "70–90 dias", meses: [10, 11, 0, 3, 4], cicloDias: [70, 90], risco: "Excesso de chuva apodrece a raiz." },
+  { icone: "🌿", id: "mandioca", nome: "Mandioca", foto: "/agro/horta.webp", tempMin: 20, tempMax: 32, chuvaMin10d: 15, chuvaCiclo: "500–800 mm no ciclo", ciclo: "10–14 meses", meses: [9, 10, 11, 0, 1, 2], cicloDias: [300, 420], risco: "Solo encharcado apodrece a maniva." },
+  { icone: "☕", id: "cafe", nome: "Café", foto: "/agro/cafe.webp", tempMin: 18, tempMax: 26, chuvaMin10d: 25, chuvaCiclo: "1.200–1.800 mm/ano", ciclo: "perene, colheita anual", meses: [10, 11, 0], cicloDias: [240, 300], risco: "Geada e calor acima de 30°C prejudicam." },
+  { icone: "🍌", id: "banana", nome: "Banana", foto: "/agro/banana.webp", tempMin: 22, tempMax: 32, chuvaMin10d: 35, chuvaCiclo: "1.200 mm+/ano, sem seca longa", ciclo: "12–15 meses", meses: [9, 10, 11, 0, 1, 2], cicloDias: [360, 450], risco: "Seca e frio travam o cacho." },
+  { icone: "🌵", id: "palma", nome: "Palma forrageira", foto: "/agro/horta.webp", tempMin: 20, tempMax: 35, chuvaMin10d: 5, chuvaCiclo: "300–600 mm/ano, aguenta seca", ciclo: "perene", meses: [8, 9, 10, 11], cicloDias: [180, 240], risco: "Excesso de água apodrece a raquete." },
+  { icone: "🌱", id: "capim", nome: "Capim / pastagem", foto: "/agro/milho.webp", tempMin: 20, tempMax: 32, chuvaMin10d: 25, chuvaCiclo: "600 mm+/ano", ciclo: "perene", meses: [10, 11, 0, 1], cicloDias: [60, 90], risco: "Plantio sem chuva = semente perdida." },
+  { icone: "🍅", id: "tomate", nome: "Tomate", foto: "/agro/horta.webp", tempMin: 18, tempMax: 28, chuvaMin10d: 15, chuvaCiclo: "400–600 mm, irrigação ajuda", ciclo: "90–120 dias", meses: [2, 3, 4, 7, 8], cicloDias: [90, 120], risco: "Chuva forte traz doença na folha." },
+  { icone: "🧅", id: "cebola", nome: "Cebola", foto: "/agro/horta.webp", tempMin: 15, tempMax: 26, chuvaMin10d: 15, chuvaCiclo: "350–500 mm no ciclo", ciclo: "120–150 dias", meses: [2, 3, 4], cicloDias: [120, 150], risco: "Calor forte forma bulbo pequeno." },
+  { icone: "🎃", id: "abobora", nome: "Abóbora", foto: "/agro/horta.webp", tempMin: 20, tempMax: 32, chuvaMin10d: 20, chuvaCiclo: "400–600 mm no ciclo", ciclo: "90–120 dias", meses: [9, 10, 11, 0, 1], cicloDias: [90, 120], risco: "Geada mata a planta nova." },
 ];
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 type Local = { nome: string; lat: number; lng: number };
@@ -58,11 +58,38 @@ function corMes(c: Cultura, clima: Clima, m: number) {
   return "ruim";
 }
 
+
+const MESES_L = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+function epocaNomeada(c: Cultura) {
+  const ms=[...c.meses].sort((a,b)=>a-b); const faixas: string[]=[]; let ini=ms[0], ant=ms[0];
+  const cap=(x:string)=>x[0].toUpperCase()+x.slice(1,3);
+  for (const m of ms.slice(1)) { if (m===ant+1) { ant=m; continue; } faixas.push(ini===ant?cap(MESES_L[ini]):`${cap(MESES_L[ini])}–${cap(MESES_L[ant])}`); ini=ant=m; }
+  faixas.push(ini===ant?cap(MESES_L[ini]):`${cap(MESES_L[ini])}–${cap(MESES_L[ant])}`);
+  // junta faixa que cruza o ano (nov-dez + jan-fev)
+  if (faixas.length>1 && ms.includes(11) && ms.includes(0)) { const primeira=faixas.shift()!; const ultima=faixas.pop()!; faixas.push(`${ultima.split("–")[0]}–${primeira.split("–").pop()}`); }
+  return faixas.join(" e ");
+}
+function fmtData(d: Date) { return d.toLocaleDateString("pt-BR",{day:"numeric",month:"short"}); }
+function janelaExata(c: Cultura, clima: Clima, selo: string) {
+  const hoje=new Date(); const mes=hoje.getMonth();
+  if (selo==="PLANTAR AGORA") {
+    let fimMes=mes; while (c.meses.includes((fimMes+1)%12) && fimMes<mes+11) fimMes++;
+    const fim=new Date(hoje.getFullYear(), fimMes+1, 0);
+    return `Janela aberta: plante de hoje até ${fmtData(fim)} — chuva e temperatura do local estão a favor.`;
+  }
+  for (let i=1;i<=12;i++) { const m=(mes+i)%12; if (corMes(c,clima,m)==="bom") { const ini=new Date(hoje.getFullYear(), mes+i, 1); return `Melhor janela: a partir de ${MESES_L[m]} (${fmtData(ini)}), quando época, chuva histórica (${clima.mensal[m].chuva.toFixed(0)} mm) e temperatura (${clima.mensal[m].temp.toFixed(0)}°C) se alinham aqui.`; } }
+  return "Sem janela boa nos próximos 12 meses neste local — considere irrigação ou outra cultura.";
+}
+function colheita(c: Cultura) {
+  const hoje=new Date(); const a=new Date(hoje.getTime()+c.cicloDias[0]*864e5); const b=new Date(hoje.getTime()+c.cicloDias[1]*864e5);
+  return `Se plantar hoje, colheita estimada entre ${fmtData(a)} e ${fmtData(b)} (ciclo ${c.ciclo}).`;
+}
+
 export default function Agro() {
   const [local, setLocal] = useState<Local>({ nome: "Souto Soares • BA", lat: -11.72, lng: -41.62 });
   const [clima, setClima] = useState<Clima | null>(null);
   const [cultura, setCultura] = useState(CULTURAS[0]);
-  const [cidade, setCidade] = useState(""); const [erro, setErro] = useState("");
+  const [verTodas, setVerTodas] = useState(false); const [cidade, setCidade] = useState(""); const [erro, setErro] = useState("");
   useEffect(() => { setClima(null); buscarClima(local.lat, local.lng).then(setClima).catch(() => setErro("Não consegui buscar o clima agora. Tenta de novo.")); }, [local]);
   const gps = () => navigator.geolocation?.getCurrentPosition(async (p) => {
     const { latitude: lat, longitude: lng } = p.coords;
@@ -99,7 +126,7 @@ export default function Agro() {
       </div>
       {erro && <p className="com-erro">{erro}</p>}
       {alertas.map((a) => <p key={a} className="agro-alerta" role="alert">{a}</p>)}
-      <div className="agro-selecao"><span>SELECIONE A CULTURA</span><small>toque pra ver o calendário dela</small></div>
+      <div className="agro-selecao"><span>SELECIONE A CULTURA</span><small>uma planta por vez, época exata dela</small></div>
       <div className="agro-chips" role="tablist" aria-label="Culturas">
         {CULTURAS.map((c) => <button key={c.id} role="tab" aria-selected={c.id === cultura.id} className={c.id === cultura.id ? "on" : ""} onClick={() => setCultura(c)}><span className="agro-chip-ico">{c.icone}</span>{c.nome}</button>)}
       </div>
@@ -108,7 +135,10 @@ export default function Agro() {
           <div className="agro-foto"><img src={cultura.foto} alt={cultura.nome} /><span className={`agro-selo ${av.selo === "PLANTAR AGORA" ? "ok" : av.selo === "ESPERAR CHUVA" ? "meio" : "nao"}`}>{av.selo}</span></div>
           <div className="agro-info">
             <h2>{cultura.nome}</h2>
+            <p className="agro-epoca">Época ideal de plantio: <b>{epocaNomeada(cultura)}</b></p>
             <p>Ideal {cultura.tempMin}–{cultura.tempMax}°C · {cultura.chuvaCiclo} · ciclo {cultura.ciclo}</p>
+            <p className="agro-janela">🎯 {janelaExata(cultura, clima, av.selo)}</p>
+            <p className="agro-colheita">🧺 {colheita(cultura)}</p>
             {av.motivos.map((m) => <p key={m}>• {m}</p>)}
             <p className="agro-risco">⚠ {cultura.risco}</p>
           </div>
@@ -116,7 +146,7 @@ export default function Agro() {
       )}
       {clima && (
         <section className="com-card agro-cal">
-          <h2><Sprout size={18} /> Calendário do {cultura.nome} em {local.nome}</h2>
+          <h2><Sprout size={18} /> Época do {cultura.nome} em {local.nome}</h2><p className="agro-legenda"><span className="lg bom">●</span> ideal <span className="lg medio">●</span> possível <span className="lg ruim">●</span> evitar · mês atual com borda ciano</p>
           <div className="agro-meses">
             {MESES.map((nome, m) => {
               const h = clima.mensal[m];
@@ -128,7 +158,9 @@ export default function Agro() {
       )}
       {clima && (
         <section className="com-card agro-cal">
-          <h2><Sprout size={18} /> Calendário de todas as culturas em {local.nome}</h2>
+          <button className="agro-vertodas" aria-expanded={verTodas} onClick={() => setVerTodas(!verTodas)}>{verTodas ? "Ocultar tabela de todas as culturas ▲" : "Ver tabela de todas as culturas ▼"}</button>
+          {verTodas && (<>
+          <h2><Sprout size={18} /> Todas as culturas em {local.nome}</h2>
           <small>Toque numa cultura pra ver os detalhes dela. Verde = época boa · amarelo = dá com cuidado · vermelho = evitar.</small>
           <div className="agro-grade-wrap">
             <table className="agro-grade">
@@ -143,6 +175,7 @@ export default function Agro() {
               </tbody>
             </table>
           </div>
+          </>)}
         </section>
       )}
       <p className="com-vazio">Orientação pra ajudar a decidir: previsão de chuva vale até 16 dias (Open-Meteo); o calendário usa histórico do local e faixas gerais de cultivo. Não é garantia de colheita — confira seu solo e, se puder, a Emater/Embrapa da região.</p>
