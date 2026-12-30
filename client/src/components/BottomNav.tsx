@@ -9,7 +9,7 @@ export default function BottomNav() {
     return (
       <button key={path} onClick={() => setLocation(path)} aria-current={ativo ? "page" : undefined}
         className={`bn-item ${ativo ? "ativo" : ""}`} data-testid={`nav-${label.toLowerCase()}`}>
-        <Icon aria-hidden /><span>{label}</span>
+        <span className="hex-ico"><Icon aria-hidden /></span><span>{label}</span>
       </button>
     );
   };
