@@ -137,7 +137,7 @@ const SOCIAL_SEED = [
   },
   {
     id: "sp-4", autor: "Agente de Saúde Ana", grupoId: "g-saude",
-    conteudo: "📢 CAMPANHA DE VACINAÇÃO sábado das 8h às 12h na UBS Central de Mulungu. Vacinas disponíveis: Influenza, Febre Amarela e Covid. Leve cartão de vacinação! Compartilhe com sua família 💉",
+    conteudo: "📢 CAMPANHA DE VACINAÇÃO sábado das 8h às 12h na UBS Central de Souto Soares. Vacinas disponíveis: Influenza, Febre Amarela e Covid. Leve cartão de vacinação! Compartilhe com sua família 💉",
     imagemUrl: null, likes: 87,
     created_at: new Date(Date.now() - 8 * 3600 * 1000).toISOString(),
   },
@@ -278,7 +278,7 @@ export class SqliteStorage implements IStorage {
       // Add some comments
       const insC = db.prepare(`INSERT OR IGNORE INTO social_comentarios (id, post_id, autor, texto, created_at) VALUES (@id, @post_id, @autor, @texto, @created_at)`);
       insC.run({ id: "c-1", post_id: "sp-1", autor: "João Pescador", texto: "Obrigado pelo aviso! Já avisamos os vizinhos da beira do rio.", created_at: new Date(Date.now() - 3500000).toISOString() });
-      insC.run({ id: "c-2", post_id: "sp-1", autor: "Prefeitura Mulungu", texto: "Equipes de monitoramento já estão no local. Mantenham contato.", created_at: new Date(Date.now() - 3000000).toISOString() });
+      insC.run({ id: "c-2", post_id: "sp-1", autor: "Exemplo R.U.A. (simulação)", texto: "Equipes de monitoramento já estão no local. Mantenham contato.", created_at: new Date(Date.now() - 3000000).toISOString() });
       insC.run({ id: "c-3", post_id: "sp-2", autor: "Ana Veterinária", texto: "Eu cuido dele! Levo pra vacinar amanhã. Entre em contato 😊", created_at: new Date(Date.now() - 2000000).toISOString() });
       insC.run({ id: "c-4", post_id: "sp-4", autor: "Dona Lurdes", texto: "Fui vacinar hoje! Filas rápidas, equipe bem atenciosa 👍", created_at: new Date(Date.now() - 1000000).toISOString() });
     }

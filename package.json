@@ -1,8 +1,8 @@
 {
-  "name": "rest-express",
+  "name": "rua-rede-urbana-de-acao",
   "version": "1.0.0",
   "type": "module",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "scripts": {
     "dev": "cross-env NODE_ENV=development tsx server/index.ts",
     "build": "tsx script/build.ts",
@@ -132,5 +132,7 @@
   },
   "optionalDependencies": {
     "bufferutil": "^4.0.8"
-  }
+  },
+  "author": "Jon (@jonqls) — criador da R.U.A. Rede Urbana de Ação",
+  "description": "R.U.A. — Rede Urbana de Ação, criado por Jon (@jonqls) @r.u.a.a.i"
 }

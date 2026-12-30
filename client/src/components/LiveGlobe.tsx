@@ -5,7 +5,7 @@ import type { Post } from "@shared/schema";
 import LocationMap from "@/components/LocationMap";
 
 export interface FocusLocation {
-  id: "planet" | "souto-soares" | "mulungu";
+  id: "planet" | "souto-soares";
   label: string;
   shortLabel: string;
   lat: number | null;
@@ -15,7 +15,6 @@ export interface FocusLocation {
 export const FOCUS_LOCATIONS: FocusLocation[] = [
   { id: "planet", label: "Planeta inteiro", shortLabel: "PLANETA", lat: null, lng: null },
   { id: "souto-soares", label: "Souto Soares, BA", shortLabel: "SOUTO SOARES", lat: -11.9840909, lng: -41.8235955 },
-  { id: "mulungu", label: "Mulungu, BA", shortLabel: "MULUNGU", lat: -13.0158714, lng: -42.5388063 },
 ];
 
 interface LiveGlobeProps {

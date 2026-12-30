@@ -1,8 +1,8 @@
-# Mulungu Viva — Smart City Community Platform
+# R.U.A. — Rede Urbana de Ação (anotações antigas do protótipo)
 
 ## Project Overview
 
-A Brazilian Portuguese Smart City community platform for the city of Mulungu, featuring a dark glassmorphic UI, a post feed with two types (Denúncia/complaints and Venda/marketplace), an interactive Leaflet map for geotagging, a points-based leaderboard, and category filtering.
+Plataforma comunitária brasileira da R.U.A. — Rede Urbana de Ação, criada por Jon (@jonqls), com base em Souto Soares (BA), featuring a dark glassmorphic UI, a post feed with two types (Denúncia/complaints and Venda/marketplace), an interactive Leaflet map for geotagging, a points-based leaderboard, and category filtering.
 
 ## Tech Stack
 
@@ -23,7 +23,7 @@ A Brazilian Portuguese Smart City community platform for the city of Mulungu, fe
 │   ├── index.html           # Includes Leaflet CDN CSS + JS
 │   └── src/
 │       ├── App.tsx          # Root component with QueryClientProvider + Router
-│       ├── index.css        # Dark navy Mulungu Viva theme (HSL variables)
+│       ├── index.css        # Dark navy R.U.A. theme (HSL variables)
 │       ├── pages/
 │       │   └── Home.tsx     # Main feed page (stats, filters, post list)
 │       └── components/

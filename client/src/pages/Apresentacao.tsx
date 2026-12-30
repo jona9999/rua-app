@@ -16,7 +16,7 @@ import ApoiarCriador from "@/components/ApoiarCriador";
 export function Creditos({ compact = false }: { compact?: boolean }) {
   return (
     <div className={compact ? "apr-credits apr-credits-compact" : "apr-credits"}>
-      <span>Créditos</span>
+      <span>Criado por Jon · Créditos</span>
       <a href={INSTAGRAM_JON} target="_blank" rel="noreferrer" aria-label="Instagram do Jon, @jonqls">
         <Instagram aria-hidden /> @jonqls
       </a>
@@ -473,7 +473,7 @@ export default function Apresentacao() {
       </section>
 
       <footer className="apr-footer">
-        <p>R.U.A. — Rede Urbana de Ação · Apresentação conceitual do projeto. Alertas oficiais de emergência: Defesa Civil 199 · Bombeiros 193 · SAMU 192.</p>
+        <p>© 2026 Jon (@jonqls) — criador da R.U.A. — Rede Urbana de Ação (@r.u.a.a.i). Todos os direitos reservados. Fontes de dados e bibliotecas de terceiros mantêm seus créditos (NOAA, GDACS, USGS, Open-Meteo, Esri, OpenStreetMap). Apresentação conceitual do projeto. Alertas oficiais de emergência: Defesa Civil 199 · Bombeiros 193 · SAMU 192.</p>
         <Creditos />
       </footer>
 

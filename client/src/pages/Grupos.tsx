@@ -47,7 +47,7 @@ export default function Grupos() {
             <h2 className="text-base font-bold text-foreground">Grupos da Cidade</h2>
           </div>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Participe de grupos temáticos, compartilhe informações e ajude a construir uma Mulungu mais segura e organizada.
+            Participe de grupos temáticos, compartilhe informações e ajude a construir uma Souto Soares mais segura e organizada.
           </p>
         </div>
 

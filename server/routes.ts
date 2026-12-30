@@ -323,7 +323,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         try {
           const response = await fetch(endpoint, {
             method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "RUA-Mulungu/1.0" },
+            headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "RUA-RedeUrbanaDeAcao/1.0" },
             body: `data=${encodeURIComponent(query)}`,
             signal: AbortSignal.timeout(9000),
           });
@@ -378,7 +378,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       endpoint.searchParams.set("join", "sequence");
       endpoint.searchParams.set("orderBy", "id");
       endpoint.searchParams.set("orderDirection", "desc");
-      const response = await fetch(endpoint, { headers: { "User-Agent": "RUA-Mulungu/1.0" } });
+      const response = await fetch(endpoint, { headers: { "User-Agent": "RUA-RedeUrbanaDeAcao/1.0" } });
       if (!response.ok) throw new Error(`KartaView ${response.status}`);
       const payload = await response.json() as { result?: unknown; status?: { apiCode?: number } };
       const rawItems = Array.isArray(payload.result)
