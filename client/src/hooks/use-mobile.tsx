@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/hooks/use-mobile.tsx
+ * O que é: Detecta se a tela é de celular.
+ * ✅ PODE ALTERAR ponto de corte.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import * as React from "react"
 
 const MOBILE_BREAKPOINT = 768

@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/lib/sessao.ts
+ * O que é: Quem está logado no frontend.
+ * ⛔ NÃO guardar senha/token aqui.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 export type Usuario = {

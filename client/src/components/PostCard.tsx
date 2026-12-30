@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/PostCard.tsx
+ * O que é: Cartão de publicação da comunidade.
+ * ✅ PODE ALTERAR visual.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";

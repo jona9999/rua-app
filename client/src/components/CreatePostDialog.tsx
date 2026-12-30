@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/CreatePostDialog.tsx
+ * O que é: Diálogo de criar post (versão janela).
+ * ✅ PODE ALTERAR visual.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";

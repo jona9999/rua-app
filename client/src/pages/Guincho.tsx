@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/pages/Guincho.tsx
+ * O que é: Conceito futuro de guincho: só simulação, sem pagamento nem despacho real.
+ * ⛔ NÃO ativar cobrança/despacho sem decisão do Jon.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import {

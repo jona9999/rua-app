@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/bots.ts
+ * O que é: Robôs internos de alerta/coleta.
+ * ⚠️ CUIDADO: alerta simulado tem que ser rotulado.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import type { Server as HttpServer } from "http";
 import type { Server as SocketIOServer } from "socket.io";
 import type { WeatherData } from "./weather";

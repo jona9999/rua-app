@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/pages/Feed.tsx
+ * O que é: Feed social: categorias, ordenação Em alta/Novo/Top, votos, desastres oficiais e emergências.
+ * ⚠️ CUIDADO: desastre oficial nunca pode ser escondido por filtro de cidade.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {

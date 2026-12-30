@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/lib/memoria.ts
+ * O que é: Memória local do app: preferências, lugares salvos, sem localização precisa por padrão.
+ * ⚠️ CUIDADO: personalização nunca esconde alerta crítico oficial.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useCallback, useEffect, useState } from "react";
 
 /**

@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/pages/Cadastro.tsx
+ * O que é: Tela de cadastro/login obrigatória, planeta de fundo e apresentação abaixo.
+ * ⛔ NÃO MEXER na lógica de login; ✅ textos e visual pode.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";

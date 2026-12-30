@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/social-routes.ts
+ * O que é: Rotas sociais: comunidades, chat, comentários, likes, moderação, bugs, votos.
+ * ⚠️ CUIDADO: autor sempre vem da sessão.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import type { Express, Request, Response } from "express";
 import { AGENTES, MCP_TOOLS, mcpCall, buscarRag } from "./agentes";
 import { randomUUID, createHash, timingSafeEqual } from "crypto";

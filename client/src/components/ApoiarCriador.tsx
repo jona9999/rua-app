@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/ApoiarCriador.tsx
+ * O que é: Pix de apoio voluntário ao criador com copiar em um toque.
+ * ⚠️ CUIDADO: chave confirmada pelo Jon; app continua gratuito.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useState } from "react";
 import { Check, Copy, Heart } from "lucide-react";
 

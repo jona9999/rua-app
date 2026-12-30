@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/enso.ts
+ * O que é: El Niño/La Niña pelo índice oficial ONI da NOAA; troca de ciclo só quando índice cruza ±0,5°C.
+ * ⚠️ CUIDADO: nunca trocar por previsão; dado é mensal.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 export type EnsoPhase = "el_nino_signal" | "la_nina_signal" | "neutral";
 
 export interface EnsoState {

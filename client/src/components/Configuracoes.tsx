@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/Configuracoes.tsx
+ * O que é: Bloco de configurações reutilizável.
+ * ✅ PODE ALTERAR visual.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useState } from "react";
 import { Clock, Gauge, Type } from "lucide-react";
 import { MODOS_GRAFICOS, aplicarGraficos, useGraficos } from "@/lib/graficos";

@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/App.tsx
+ * O que é: Mapa de rotas do app: cada endereço (/feed, /agro...) aponta pra uma página; sem login cai no cadastro.
+ * ⚠️ CUIDADO: mexer em rota quebra link salvo; rota nova = importar página + adicionar <Route>.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { Switch, Route, useLocation } from "wouter";
 import { useEffect } from "react";
 import { useMe } from "@/lib/sessao";

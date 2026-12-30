@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/storage.ts
+ * O que é: Camada de acesso a dados legada.
+ * ⚠️ CUIDADO: conferir uso antes de alterar.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { type Post, type InsertPost, type User, type InsertUser, type RankingEntry } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { getDb } from "./db";

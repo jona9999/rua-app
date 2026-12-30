@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/pages/Apresentacao.tsx
+ * O que é: Apresentação oficial do projeto, créditos Jon/@jonqls e @r.u.a.a.i, uso em escolas.
+ * ✅ PODE ALTERAR textos mantendo créditos e honestidade (simulação rotulada).
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { Link } from "wouter";
 import {
   ArrowLeft, BellRing, Bot, Building2, Camera, CheckCircle2, CloudRainWind,

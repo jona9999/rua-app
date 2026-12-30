@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/moderacao.ts
+ * O que é: Moderação: filtro de texto, denúncia de conteúdo, fila humana, strikes.
+ * ⚠️ CUIDADO: sem IA de imagem, detecção automática não é perfeita.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 /** Moderação em camadas, honesta sobre limites:
  *  1) heurísticas locais pt-BR (texto) — sinalizam pra revisão, não são IA perfeita;
  *  2) autorrotulagem de conteúdo sensível pelo autor;

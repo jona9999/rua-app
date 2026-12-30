@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/Composer.tsx
+ * O que é: Criar publicação: texto, categoria, local, foto/vídeo, aviso de conteúdo sensível.
+ * ⚠️ CUIDADO: validação de arquivo também existe no servidor.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";

@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/weather.ts
+ * O que é: Clima local (Open-Meteo/NOAA GFS): temperatura real do ar, sensação separada.
+ * ⚠️ CUIDADO: não confundir sensação com temperatura real.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { log } from "./index";
 
 export const DEFAULT_WEATHER_LOCATION = {

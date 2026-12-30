@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/static.ts
+ * O que é: Serve o frontend pronto em produção.
+ * ⚠️ CUIDADO: caminho errado = tela branca.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import express, { type Express } from "express";
 import fs from "fs";
 import path from "path";

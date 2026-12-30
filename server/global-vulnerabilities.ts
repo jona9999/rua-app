@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/global-vulnerabilities.ts
+ * O que é: Vulnerabilidades/infraestrutura por região com fonte pública.
+ * ⚠️ CUIDADO: sem dado inventado.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 const WORLD_BANK_API = "https://api.worldbank.org/v2";
 const WORLD_BANK_SOURCE = "https://data.worldbank.org/indicator";
 const CACHE_MS = 24 * 60 * 60 * 1000;

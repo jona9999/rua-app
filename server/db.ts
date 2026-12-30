@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/db.ts
+ * O que é: Banco SQLite: cria tabelas e agenda backup persistente.
+ * ⛔ NÃO MEXER sem backup: conta de usuário mora aqui.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import Database from "better-sqlite3";
 import path from "path";
 import { log } from "./index";

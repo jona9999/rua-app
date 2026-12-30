@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/routes.ts
+ * O que é: Rotas principais da API: feed, posts, clima, desastres, agro, denúncias, órgãos.
+ * ⚠️ CUIDADO: rota sensível exige login no servidor.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import type { Express } from "express";
 import type { Server } from "http";
 import { Server as SocketIOServer } from "socket.io";

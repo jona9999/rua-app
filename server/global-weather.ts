@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/global-weather.ts
+ * O que é: Grade mundial de temperatura pro gradiente do globo.
+ * ⚠️ CUIDADO: limite da API gratuita; usar cache e busca pelo aparelho.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { log } from "./index";
 
 export interface GlobalWeatherPoint {

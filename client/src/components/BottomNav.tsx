@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/BottomNav.tsx
+ * O que é: Navegação inferior com botão + central hexagonal de publicar.
+ * ✅ PODE ALTERAR ícones/rótulos; ⚠️ manter área de toque grande no celular.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useLocation } from "wouter";
 import { Home, Newspaper, Plus, CircleUserRound, MessageSquareText } from "lucide-react";
 

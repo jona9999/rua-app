@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/GraficoSeletor.tsx
+ * O que é: Seletor de qualidade gráfica Eco/Equilibrado/Ultra.
+ * ✅ PODE ALTERAR rótulos.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useState } from "react";
 import { Gauge } from "lucide-react";
 import { MODOS_GRAFICOS, aplicarGraficos, useGraficos } from "@/lib/graficos";

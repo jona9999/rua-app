@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/index.ts
+ * O que é: Liga o servidor: segurança, cabeçalhos, rotas, backup após cada escrita, porta do Render.
+ * ⛔ NÃO MEXER em segurança/backup sem testar tudo.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";

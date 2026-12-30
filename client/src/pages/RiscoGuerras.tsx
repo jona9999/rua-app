@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/pages/RiscoGuerras.tsx
+ * O que é: Zonas de risco de guerra e notícias públicas com fonte; não é alerta oficial nem dado sigiloso.
+ * ⚠️ CUIDADO: sempre mostrar fonte; nunca prometer vazamento/previsão.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useState } from "react";
 const ZONAS = [
   ["Ucrânia", "guerra ativa"], ["Gaza", "conflito ativo"], ["Sudão", "guerra civil"], ["Mianmar", "conflito interno"],

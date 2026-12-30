@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/FeedItemCard.tsx
+ * O que é: Cartão de um item do feed: autor, votos, categoria, local.
+ * ✅ PODE ALTERAR visual; ⚠️ voto é salvo no servidor.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import {
   BadgeCheck, Bot, CheckCircle2, CloudSun, ExternalLink, MapPin,
   Newspaper, Radio, ShieldAlert, ShieldCheck, Siren, Users

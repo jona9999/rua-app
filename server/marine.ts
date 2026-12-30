@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/marine.ts
+ * O que é: Dados do mar: ondas e temperatura da superfície.
+ * ⚠️ CUIDADO: mostrar fonte.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { log } from "./index";
 
 /**

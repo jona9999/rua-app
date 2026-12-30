@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/JarvisAssistant.tsx
+ * O que é: Assistente JARVIS: briefing do que está acontecendo, do mais grave ao menos grave, com voz do aparelho.
+ * ⚠️ CUIDADO: voz inspirada, nunca clonar voz de pessoa real.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

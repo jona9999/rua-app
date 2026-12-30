@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/StreetViewPanel.tsx
+ * O que é: Street View do local do problema; sem chave do Google abre panorama oficial.
+ * ⚠️ CUIDADO: chave só por cartão seguro, nunca no código.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { ExternalLink, MapPin } from "lucide-react";
 
 interface StreetViewPanelProps {

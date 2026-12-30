@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/WeatherAlert.tsx
+ * O que é: Cartão de alerta de clima.
+ * ⚠️ CUIDADO: mostrar fonte e hora.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useState, useEffect } from "react";
 import { getSocket } from "@/lib/socket";
 import { Button } from "@/components/ui/button";

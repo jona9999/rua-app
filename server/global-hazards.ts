@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/global-hazards.ts
+ * O que é: Desastres do mundo: GDACS, furacões NOAA NHC, terremotos USGS, com cache.
+ * ⚠️ CUIDADO: fonte e hora sempre visíveis.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { unzipSync } from "fflate";
 import { DOMParser } from "@xmldom/xmldom";
 

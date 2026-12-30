@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/LocationMap.tsx
+ * O que é: Mapa Leaflet de um local específico.
+ * ✅ PODE ALTERAR visual.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useRef } from "react";
 import type { Post } from "@shared/schema";
 

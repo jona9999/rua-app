@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/pages/Denuncias.tsx
+ * O que é: Denúncia por assunto roteada ao órgão certo da cidade; violência doméstica sigilosa fora do feed.
+ * ⛔ NÃO MEXER no sigilo; ⚠️ e-mail de órgão só oficial verificado, nunca inventado.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useState } from "react";
 import { AlertTriangle, BookOpen, Bus, HeartPulse, Leaf, Lightbulb, ShieldAlert, Wrench } from "lucide-react";
 import BottomNav from "@/components/BottomNav";

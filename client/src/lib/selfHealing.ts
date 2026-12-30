@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/lib/selfHealing.ts
+ * O que é: Auto-recuperação: registra erro, recarrega uma vez se tela ficar vazia, globo cai pra Eco se travar.
+ * ⚠️ CUIDADO: não é IA aprendendo sozinha; é regra + memória de erros.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 // Self-healing + aprendizado com erros (regra aprendida, sem fingir ML treinado):
 // registra cada erro, conta repetições e aplica a correção conhecida automaticamente.
 type Registro = { msg: string; vezes: number; ultima: string };

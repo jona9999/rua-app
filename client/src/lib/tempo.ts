@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/lib/tempo.ts
+ * O que é: Fuso horário e formato de hora escolhidos pela pessoa.
+ * ✅ PODE ALTERAR formatos.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useState } from "react";
 
 /** Horário configurável pela pessoa: automático (aparelho) ou fuso manual.

@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/climate-outlook.ts
+ * O que é: Perspectiva climática de meses seguintes.
+ * ⚠️ CUIDADO: é tendência, não certeza.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import type { ClimateOutlook, ClimateOutlookPeriod } from "@shared/climate-outlook";
 
 const SEASONAL_API_URL = "https://seasonal-api.open-meteo.com/v1/seasonal";

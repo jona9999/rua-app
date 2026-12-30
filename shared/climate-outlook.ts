@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — shared/climate-outlook.ts
+ * O que é: Tipos compartilhados frontend/backend da perspectiva climática.
+ * ⚠️ CUIDADO: mudar tipo exige mudar os dois lados.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 export interface ClimateOutlookPeriod {
   startDate: string;
   endDate: string;

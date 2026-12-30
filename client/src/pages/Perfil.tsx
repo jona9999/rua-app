@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/pages/Perfil.tsx
+ * O que é: Perfil do usuário: foto, bio, cidade, pontos, publicações e moderação do admin.
+ * ⚠️ CUIDADO: dados vêm da sessão, não do que o navegador manda.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

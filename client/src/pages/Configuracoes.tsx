@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/pages/Configuracoes.tsx
+ * O que é: Configurações: tema, idioma, gráficos, editar perfil, trocar senha, privacidade.
+ * ⚠️ CUIDADO: tema/idioma precisam salvar e reaplicar ao abrir.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useState } from "react";
 import Idioma from "@/components/Idioma";
 export default function Configuracoes() {

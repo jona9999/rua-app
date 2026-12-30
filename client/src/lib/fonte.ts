@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/lib/fonte.ts
+ * O que é: Fonte/tipografia auxiliar.
+ * ✅ PODE ALTERAR.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useState } from "react";
 
 /** Tipografia profissional: uma família sans variável, sem fonte decorativa. */

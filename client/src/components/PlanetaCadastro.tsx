@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/PlanetaCadastro.tsx
+ * O que é: Planeta animado da tela de cadastro com satélites/dados.
+ * ✅ PODE ALTERAR visual.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { parametrosGraficos } from "@/lib/graficos";

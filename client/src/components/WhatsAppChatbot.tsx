@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/WhatsAppChatbot.tsx
+ * O que é: Conceito de alertas por WhatsApp (futuro, com consentimento).
+ * ⛔ NÃO prometer alerta ativo antes de existir de verdade.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useState } from "react";
 import { MessageCircle, X, Send, MapPin, AlertTriangle, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";

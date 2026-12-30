@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/gravity.ts
+ * O que é: Experimento de gravidade/fluxos (conceito).
+ * ⚠️ CUIDADO: não apresentar como física exata sem fonte.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 const CRITICAL_KEYWORDS = [
   "urgente", "perigo", "caído", "caido", "acidente", "grave", "emergência",
   "emergencia", "ferido", "morreu", "morte", "criança", "crianca", "escola",

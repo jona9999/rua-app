@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/turso.ts
+ * O que é: Backup/restauração do banco no Turso gratuito pra conta não sumir no deploy.
+ * ⛔ NÃO MEXER: token só em variável do Render.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import fs from "fs";
 import path from "path";
 const URL_T = process.env.TURSO_DATABASE_URL || "";

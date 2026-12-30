@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/pages/Comunidades.tsx
+ * O que é: Comunidades de verdade: criar, entrar, sair, postar; quem cria modera; membros reais do banco.
+ * ⚠️ CUIDADO: nunca inventar membros/online.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { Globe2, MapPin, Plus, Users, ChevronLeft, Trash2, BadgeCheck, Bell, TriangleAlert, Cog, CloudSun } from "lucide-react";

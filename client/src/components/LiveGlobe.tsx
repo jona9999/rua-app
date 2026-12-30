@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/LiveGlobe.tsx
+ * O que é: Globo principal: monta Cesium, camadas, toque num local e cartão do lugar.
+ * ⚠️ CUIDADO: toque/nitidez no celular são críticos; testar sempre.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Crosshair, Flame, ImageIcon, MapPin, Maximize2, Minus, Plus, Waves } from "lucide-react";
 import * as THREE from "three";

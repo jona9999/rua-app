@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/pages/ReportarBug.tsx
+ * O que é: Reportar bug: usuário envia, admin vê a lista; alimenta o aprendizado de erros.
+ * ✅ PODE ALTERAR textos.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useState } from "react";
 export default function ReportarBug() {
   const [texto, setTexto] = useState("");

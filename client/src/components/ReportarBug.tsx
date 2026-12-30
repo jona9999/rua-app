@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/ReportarBug.tsx
+ * O que é: Formulário de reportar bug reutilizável.
+ * ✅ PODE ALTERAR textos.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useState } from "react";
 export default function ReportarBug() {
   const [aberto, setAberto] = useState(false);

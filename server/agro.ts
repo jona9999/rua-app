@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/agro.ts
+ * O que é: Clima do Agro: temperatura, chuva 10/16 dias e histórico mensal (Open-Meteo, cache).
+ * ⚠️ CUIDADO: previsão tem limite; mostrar como estimativa.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 // AGRO: clima p/ plantio via Open-Meteo (previsão 16d + histórico 10 anos), cache por grade ~11km.
 const cache = new Map<string, { at: number; data: unknown }>();
 export async function fetchAgroClima(lat: number, lng: number) {

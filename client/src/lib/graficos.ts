@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/lib/graficos.ts
+ * O que é: Modos de qualidade gráfica e parâmetros por aparelho.
+ * ✅ PODE ALTERAR limites com teste no celular.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useState } from "react";
 
 /** Qualidade gráfica escolhível: beleza x performance, salvo no aparelho. */

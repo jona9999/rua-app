@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/auth.ts
+ * O que é: Cadastro, login, sessão segura, nome reservado do admin, acesso secreto do Jon.
+ * ⛔ NÃO MEXER: senha com hash+salt, cookie httpOnly, segredo nunca no código/chat.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "crypto";
 import type { NextFunction, Request, Response } from "express";
 import { getDb } from "./db";

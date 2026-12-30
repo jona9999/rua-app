@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/pages/Agro.tsx
+ * O que é: Aba Agro: cultura por vez, época exata, janela de plantio, colheita estimada, calendário e tabela geral.
+ * ✅ PODE ALTERAR culturas/meses com fonte; ⚠️ manter aviso que é estimativa.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, CloudRain, MapPin, Sprout, Thermometer } from "lucide-react";
 import BottomNav from "@/components/BottomNav";

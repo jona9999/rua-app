@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — server/agentes.ts
+ * O que é: Agentes internos + RAG: busca na memória do projeto (erros, segurança, relatório) e MCP só admin.
+ * ⚠️ CUIDADO: é memória estruturada, não machine learning treinando sozinho.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 // RAG + MCP + agentes da R.U.A. (sem custo, sem chave externa)
 // RAG: busca por termos sobre a memória do projeto (erros aprendidos,
 // segurança, relatório) + relatos de bug. Agentes usam esse contexto.

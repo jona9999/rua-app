@@ -1,3 +1,9 @@
+/*
+EXPLICAÇÃO DIDÁTICA — client/src/index.css
+O que é: Visual global: cores navy/ciano LED, fontes Rajdhani/Share Tech Mono, cards diagonal, tema claro.
+✅ PODE ALTERAR cores/fontes aqui; ⚠️ não apagar classes usadas nas páginas.
+Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+*/
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -1538,3 +1544,25 @@ body.tema-claro .agro-info p,body.tema-claro .agro-cal h2{color:#1c1e21}
 .agro-grade{border-spacing:2px}.agro-grade tbody tr:nth-child(even) td{filter:brightness(1.25)}
 .agro-grade td{font-size:14px;padding:9px 0}.agro-grade thead th.atual{color:#22d3ee;text-decoration:underline}
 body.tema-claro .agro-janela{color:#14532d!important}body.tema-claro .agro-epoca{color:#155e75!important}
+
+/* NASA clean + toque iPhone (Jon 30/12) */
+.planet-stage { touch-action: none; overscroll-behavior: contain; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.planet-stage canvas { touch-action: none !important; }
+.planet-controls button { width: 48px !important; height: 48px !important; min-width: 48px; min-height: 48px; }
+.nasa-telemetria { position: absolute; top: 10px; left: 10px; z-index: 6; pointer-events: none; font-family: "Share Tech Mono", monospace; color: #d7f3ff; background: rgba(3,13,31,.72); border: 1px solid rgba(103,232,249,.45); border-left: 3px solid #22d3ee; padding: 8px 10px; backdrop-filter: blur(6px); max-width: min(300px, 72%); }
+.nasa-missao { font-size: 10px; letter-spacing: .14em; color: #a5f3fc; display: flex; align-items: center; gap: 6px; }
+.nasa-dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399; animation: nasa-pulso 2s infinite; }
+@keyframes nasa-pulso { 50% { opacity: .35; } }
+.nasa-grade { display: grid; grid-template-columns: repeat(4, auto); gap: 5px 12px; margin-top: 7px; }
+.nasa-grade span { font-size: 8px; letter-spacing: .12em; color: #7dd3fc; display: flex; flex-direction: column; }
+.nasa-grade b { font-size: 11px; color: #fff; font-weight: 400; letter-spacing: .04em; }
+.nasa-escala { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
+.nasa-escala i { display: block; width: 64px; height: 4px; border-left: 1px solid #a5f3fc; border-right: 1px solid #a5f3fc; border-bottom: 2px solid #a5f3fc; }
+.nasa-escala small { font-size: 8px; color: #a5f3fc; letter-spacing: .1em; }
+.nasa-reticula i { position: absolute; width: 22px; height: 22px; z-index: 5; pointer-events: none; border-color: rgba(165,243,252,.55); border-style: solid; border-width: 0; }
+.nasa-reticula .tl { top: 8px; left: 8px; border-top-width: 1px; border-left-width: 1px; }
+.nasa-reticula .tr { top: 8px; right: 8px; border-top-width: 1px; border-right-width: 1px; }
+.nasa-reticula .bl { bottom: 8px; left: 8px; border-bottom-width: 1px; border-left-width: 1px; }
+.nasa-reticula .br { bottom: 8px; right: 8px; border-bottom-width: 1px; border-right-width: 1px; }
+.planet-touch-hint { top: auto !important; bottom: 52px; }
+@media (max-width: 760px) { .nasa-grade { grid-template-columns: repeat(4, auto); gap: 4px 8px; } .nasa-grade b { font-size: 10px; } .nasa-telemetria { padding: 7px 8px; } }

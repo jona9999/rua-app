@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/Idioma.tsx
+ * O que é: Seletor de idioma via tradução automática.
+ * ⚠️ CUIDADO: é tradução de máquina, não tradução nativa.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect } from "react";
 const IDIOMAS = [["pt","Português"],["en","English"],["es","Español"],["fr","Français"],["de","Deutsch"],["it","Italiano"],["ru","Русский"],["zh-CN","中文"],["ja","日本語"],["ko","한국어"],["ar","العربية"],["hi","हिन्दी"],["nl","Nederlands"],["pl","Polski"],["tr","Türkçe"],["sv","Svenska"],["id","Indonesia"],["vi","Tiếng Việt"],["th","ไทย"],["uk","Українська"]];
 export default function Idioma() {
