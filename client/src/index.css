@@ -1489,3 +1489,35 @@ body:not(.tema-claro) [data-testid="jarvis-panel"]{clip-path:var(--corte);border
 .agro-mes.bom{background:rgba(34,197,94,.22);color:#bbf7d0}.agro-mes.medio{background:rgba(234,179,8,.18);color:#fef08a}.agro-mes.ruim{background:rgba(239,68,68,.14);color:#fecaca}
 .agro-mes.atual{outline:2px solid #22d3ee;box-shadow:0 0 14px rgba(34,211,238,.5)}
 body.tema-claro .agro-info p,body.tema-claro .agro-cal h2{color:#1c1e21}
+.agro-dica{color:#a5f3fc;font-weight:700;margin:0;text-align:center}
+.agro-grade-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.agro-grade{border-collapse:separate;border-spacing:3px;min-width:560px;width:100%}
+.agro-grade th{color:#a5c8dd;font-size:12px;text-transform:uppercase;padding:4px}
+.agro-grade th.atual{color:#22d3ee}
+.agro-grade tbody th{text-align:left;text-transform:none}
+.agro-grade tbody th button{background:none;border:0;color:#f0fbff;font:inherit;font-weight:800;min-height:40px;padding:0 6px;white-space:nowrap;cursor:pointer}
+.agro-grade td{text-align:center;border-radius:4px;padding:8px 2px;font-size:13px}
+.agro-grade td.bom{background:rgba(34,197,94,.25);color:#4ade80}
+.agro-grade td.medio{background:rgba(234,179,8,.2);color:#facc15}
+.agro-grade td.ruim{background:rgba(239,68,68,.15);color:#f87171}
+.agro-grade td.atual{outline:2px solid #22d3ee}
+.agro-grade tr.on th button{color:#22d3ee}
+.agro-grade tbody tr{cursor:pointer}
+
+.agro-selecao{display:flex;justify-content:space-between;align-items:baseline;color:#a5f3fc;letter-spacing:.18em;font-size:13px;font-weight:800}
+.agro-selecao small{letter-spacing:0;color:#7dd3fc;text-transform:none}
+.agro-chips button{display:grid;justify-items:center;gap:4px;padding:12px 14px;min-width:84px;font-size:14px}
+.agro-chip-ico{font-size:34px;line-height:1}
+.agro-chips button.on{outline:2px solid #22d3ee}
+.agro-meses{grid-template-columns:repeat(12,1fr);gap:3px}
+.agro-mes{padding:7px 0;font-size:11px}.agro-mes small{font-size:9px}
+.agro-grade{min-width:0;table-layout:fixed}
+.agro-grade th:first-child{width:26%}
+.agro-grade td{padding:7px 0;font-size:11px}
+.agro-grade tbody th button{font-size:13px;white-space:normal;text-align:left;line-height:1.1}
+.agro-chips button{display:flex!important;flex-direction:column;align-items:center;justify-content:center}
+.agro-grade tbody th button{display:flex!important;flex-direction:row;align-items:center;gap:6px;background:rgba(4,18,38,.85)!important;border:1px solid rgba(103,232,249,.35)!important;width:100%}
+.agro-grade thead th{font-size:10px;padding:2px 0}
+.agro-grade th:first-child{width:34%}
+.agro-grade tbody th button{font-size:12px;gap:4px;padding:0 4px;overflow:hidden}
+.agro-grade .agro-chip-ico{font-size:18px}
