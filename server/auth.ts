@@ -72,11 +72,17 @@ export function usuarioDaRequisicao(req: Request): UsuarioSessao | null {
   return row ? linhaParaUsuario(row) : null;
 }
 
+const ultimoRegistro = new Map<string, number>();
 export function exigirLogin(req: Request, res: Response, next: NextFunction) {
   const usuario = usuarioDaRequisicao(req);
   if (!usuario) return res.status(401).json({ error: "Faça login para continuar" });
   if (usuario.suspenso) return res.status(403).json({ error: "Conta suspensa por violação das diretrizes" });
   (req as any).usuario = usuario;
+  const agora = Date.now();
+  if (agora - (ultimoRegistro.get(usuario.id) || 0) > 60_000) {
+    ultimoRegistro.set(usuario.id, agora);
+    try { getDb().prepare("UPDATE users SET ultimo_acesso = datetime('now') WHERE id = ?").run(usuario.id); } catch {}
+  }
   next();
 }
 

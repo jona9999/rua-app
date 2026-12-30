@@ -101,7 +101,7 @@ function initDb(): Database.Database {
   for (const [nome, tipo] of [
     ["handle", "TEXT"], ["bio", "TEXT"], ["cidade", "TEXT"], ["bairro", "TEXT"],
     ["papel", "TEXT DEFAULT 'morador'"], ["avatar_url", "TEXT"], ["capa_url", "TEXT"],
-    ["validada", "INTEGER DEFAULT 0"], ["strikes", "INTEGER DEFAULT 0"], ["restrito_ate", "TEXT"], ["suspenso", "INTEGER DEFAULT 0"],
+    ["validada", "INTEGER DEFAULT 0"], ["strikes", "INTEGER DEFAULT 0"], ["restrito_ate", "TEXT"], ["suspenso", "INTEGER DEFAULT 0"], ["ultimo_acesso", "TEXT"],
   ] as const) {
     if (!colunasUsers.includes(nome)) instance.exec(`ALTER TABLE users ADD COLUMN ${nome} ${tipo}`);
   }
@@ -142,20 +142,29 @@ function initDb(): Database.Database {
       PRIMARY KEY (comunidade_id, user_id)
     );
   `);
+  const colunasCom = (instance.prepare("PRAGMA table_info(comunidades)").all() as any[]).map((c) => c.name);
+  if (colunasCom.length && !colunasCom.includes("capa")) instance.exec("ALTER TABLE comunidades ADD COLUMN capa TEXT");
+  if (colunasCom.length && !colunasCom.includes("tags")) instance.exec("ALTER TABLE comunidades ADD COLUMN tags TEXT");
+  try {
+    const upd = instance.prepare("UPDATE comunidades SET capa=?, tags=? WHERE id=? AND (capa IS NULL OR capa='')");
+    upd.run("/comunidades/souto-soares.webp", "Notícias,Avisos,Cidade", "oficial-souto-soares-alerta");
+    upd.run("/comunidades/robotica.webp", "Educação,Tecnologia,Alunos", "oficial-robotica-nas-escolas");
+    upd.run("/comunidades/clima-bahia.webp", "Clima,Previsão,Meio Ambiente", "oficial-clima-da-bahia");
+  } catch {}
   // Comunidades oficiais iniciais (vazias, membros reais contados) — só se tabela vazia e jonqls existir
   try {
     const total = (instance.prepare("SELECT COUNT(*) AS t FROM comunidades").get() as any).t;
     const dono = instance.prepare("SELECT id FROM users WHERE lower(username)='jonqls'").get() as any;
     if (!total && dono) {
-      const ins = instance.prepare("INSERT INTO comunidades (id, nome, descricao, cidade, dono_id, oficial) VALUES (?, ?, ?, ?, ?, 1)");
+      const ins = instance.prepare("INSERT INTO comunidades (id, nome, descricao, cidade, dono_id, oficial, capa, tags) VALUES (?, ?, ?, ?, ?, 1, ?, ?)");
       const mem = instance.prepare("INSERT OR IGNORE INTO comunidade_membros (comunidade_id, user_id, papel) VALUES (?, ?, 'dono')");
-      for (const [nome, desc, cid] of [
-        ["Souto Soares Alerta", "Alertas e problemas da cidade, direto de quem mora aqui.", "Souto Soares"],
-        ["Robótica nas Escolas", "Robótica, programação e tecnologia pra estudantes e professores.", null],
-        ["Clima da Bahia", "Clima, calor, chuva e desastres naturais na Bahia.", "Bahia"],
+      for (const [nome, desc, cid, capa, tags] of [
+        ["Souto Soares Alerta", "Alertas e problemas da cidade, direto de quem mora aqui.", "Souto Soares", "/comunidades/souto-soares.webp", "Notícias,Avisos,Cidade"],
+        ["Robótica nas Escolas", "Robótica, programação e tecnologia pra estudantes e professores.", null, "/comunidades/robotica.webp", "Educação,Tecnologia,Alunos"],
+        ["Clima da Bahia", "Clima, calor, chuva e desastres naturais na Bahia.", "Bahia", "/comunidades/clima-bahia.webp", "Clima,Previsão,Meio Ambiente"],
       ] as const) {
         const id = "oficial-" + nome.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
-        ins.run(id, nome, desc, cid, dono.id); mem.run(id, dono.id);
+        ins.run(id, nome, desc, cid, dono.id, capa, tags); mem.run(id, dono.id);
       }
     }
   } catch {}

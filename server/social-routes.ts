@@ -212,12 +212,15 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
   const comunidadeJson = (row: any, userId: string) => ({
     id: row.id, nome: row.nome, descricao: row.descricao, cidade: row.cidade,
     donoId: row.dono_id, dono: row.dono_nome, oficial: !!row.oficial,
-    membros: row.membros, posts: row.posts, souMembro: !!row.sou_membro,
+    membros: row.membros, posts: row.posts, online: row.online ?? 0, capa: row.capa ?? null,
+    tags: row.tags ? String(row.tags).split(',').map((t: string) => t.trim()).filter(Boolean) : [], souMembro: !!row.sou_membro,
     souDono: row.dono_id === userId, createdAt: row.created_at,
   });
   const SELECT_COM = `SELECT c.*, u.username AS dono_nome,
     (SELECT COUNT(*) FROM comunidade_membros m WHERE m.comunidade_id = c.id) AS membros,
     (SELECT COUNT(*) FROM publicacoes p WHERE p.comunidade_id = c.id AND p.status IN ('aprovado','restrito')) AS posts,
+    (SELECT COUNT(*) FROM comunidade_membros mo JOIN users uo ON uo.id = mo.user_id
+      WHERE mo.comunidade_id = c.id AND uo.ultimo_acesso > datetime('now','-15 minutes')) AS online,
     EXISTS(SELECT 1 FROM comunidade_membros m2 WHERE m2.comunidade_id = c.id AND m2.user_id = ?) AS sou_membro
     FROM comunidades c JOIN users u ON u.id = c.dono_id`;
 
@@ -234,9 +237,12 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     if (cidade.length > 80) return res.status(400).json({ error: "Cidade muito longa" });
     if (db().prepare("SELECT id FROM comunidades WHERE lower(nome) = lower(?)").get(nome))
       return res.status(409).json({ error: "Já existe uma comunidade com esse nome" });
+    const capaBruta = String(req.body?.capa ?? "").trim();
+    const capa = /^\/comunidades\/[a-z0-9-]+\.webp$/.test(capaBruta) ? capaBruta : null;
+    const tags = String(req.body?.tags ?? "").split(",").map((t) => t.trim()).filter(Boolean).slice(0, 4).join(",").slice(0, 80) || null;
     const id = randomUUID();
-    db().prepare("INSERT INTO comunidades (id, nome, descricao, cidade, dono_id) VALUES (?, ?, ?, ?, ?)")
-      .run(id, nome, descricao || null, cidade || null, req.usuario.id);
+    db().prepare("INSERT INTO comunidades (id, nome, descricao, cidade, dono_id, capa, tags) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(id, nome, descricao || null, cidade || null, req.usuario.id, capa, tags);
     db().prepare("INSERT INTO comunidade_membros (comunidade_id, user_id, papel) VALUES (?, ?, 'dono')").run(id, req.usuario.id);
     const row = db().prepare(`${SELECT_COM} WHERE c.id = ?`).get(req.usuario.id, id) as any;
     return res.status(201).json(comunidadeJson(row, req.usuario.id));

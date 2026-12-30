@@ -289,7 +289,7 @@ export default function Feed() {
         <button onClick={() => escolherAba("infraestrutura")}><span className="fd-rail-dot infra" />Cidade<b>{contagens.infraestrutura ?? 0}</b></button>
         <button onClick={() => escolherAba("comunidade")}><span className="fd-rail-dot social" />Comunidade<b>{contagens.comunidade ?? 0}</b></button>
         <a href="/comunidade">Social →</a>
-        <div className="emergencia-rapida"><a href="tel:192"><b>192</b>SAMU</a><a href="tel:190"><b>190</b>Polícia</a><a href="tel:193"><b>193</b>Bombeiros</a><a href="tel:199"><b>199</b>Defesa Civil</a></div><div className="escala-calor" aria-hidden /><a href="/grupos">Grupos →</a> <a href="/batepapo">Bate-papo →</a> <a href="/reportar-bug">Reportar bug →</a> <a href="/risco-guerras">Risco de guerras →</a> <a href="/configuracoes">Configurações →</a>
+        <div className="emergencia-rapida"><a href="tel:192"><b>192</b>SAMU</a><a href="tel:190"><b>190</b>Polícia</a><a href="tel:193"><b>193</b>Bombeiros</a><a href="tel:199"><b>199</b>Defesa Civil</a></div><div className="escala-calor" aria-hidden /><a href="/comunidades">Comunidades →</a> <a href="/grupos">Grupos →</a> <a href="/batepapo">Bate-papo →</a> <a href="/reportar-bug">Reportar bug →</a> <a href="/risco-guerras">Risco de guerras →</a> <a href="/configuracoes">Configurações →</a>
         <a href="/apresentacao">Apresentação →</a>
         <a href="/perfil">Meu perfil →</a>
       </div>

@@ -1,7 +1,7 @@
 import { useLocation } from "wouter";
-import { Home, Users, Plus, CircleUserRound, Rss } from "lucide-react";
+import { Home, Newspaper, Plus, CircleUserRound, MessageSquareText } from "lucide-react";
 
-/** Navegação principal: 4 destinos + ação central de denunciar. */
+/** Navegação principal no visual da referência: Início, Feed, + hexagonal, Bate-papo, Perfil. */
 export default function BottomNav() {
   const [location, setLocation] = useLocation();
   const item = (path: string, label: string, Icon: typeof Home) => {
@@ -16,12 +16,12 @@ export default function BottomNav() {
   return (
     <nav className="bn" data-testid="bottom-nav" aria-label="Navegação principal">
       {item("/", "Início", Home)}
-      {item("/feed", "Feed", Rss)}
+      {item("/feed", "Feed", Newspaper)}
       <button className="bn-criar" aria-label="Nova publicação"
         onClick={() => window.dispatchEvent(new CustomEvent("openComposer"))} data-testid="nav-denunciar">
         <Plus aria-hidden />
       </button>
-{item("/comunidades", "Comunidades", Users)}
+      {item("/batepapo", "Bate-papo", MessageSquareText)}
       {item("/perfil", "Perfil", CircleUserRound)}
     </nav>
   );
