@@ -180,7 +180,7 @@ export default function Feed() {
 
   const { data: feed, isLoading, isError } = useQuery<{ items: FeedItem[] }>({ queryKey: ["/api/feed"] });
   const { data: posts } = useQuery<PostDenuncia[]>({ queryKey: ["/api/posts"] });
-  const { data: hazards } = useQuery<{ events: Array<any> }>({ queryKey: ["/api/global-hazards"], refetchInterval: 5 * 60 * 1000 });
+  const { data: hazards, isLoading: hazardsLoading, isError: hazardsError, refetch: refetchHazards } = useQuery<{ events: Array<any>; updatedAt?: string; sources?: string[] }>({ queryKey: ["/api/global-hazards"], refetchInterval: 5 * 60 * 1000, retry: 2 });
 
   const itens = useMemo<ItemFeed[]>(() => {
     const doFeed = (feed?.items ?? []).map(classificar);
@@ -228,6 +228,8 @@ export default function Feed() {
       .filter((i) => !memoria.dispensados.includes(i.id))
       .filter((i) => NIVEL_PESO[i.nivel] >= nivelMin || i.nivel === "critical")
       .filter((i) => {
+        // Desastres oficiais são do mundo: alcance local não pode escondê-los
+        if (i.categoria === "desastres") return true;
         if (memoria.escopo === "mundo" || i.lat == null || i.lng == null) return true;
         const d = distanciaKm(BASE.lat, BASE.lng, i.lat, i.lng);
         const limite = { perto: memoria.raioKm, bairro: 5, cidade: 30, estado: 900, brasil: 4500, mundo: Infinity }[memoria.escopo];
@@ -414,6 +416,10 @@ export default function Feed() {
         </section>
       )}
 
+      <section className="fd-desastres-strip" aria-label="Desastres no mundo agora">
+        <div><b>🌍 Desastres no mundo agora</b><span>{hazardsLoading ? "carregando fontes oficiais…" : hazardsError ? "fontes oficiais indisponíveis agora" : `${hazards?.events.length ?? 0} eventos ativos · ${(hazards?.sources ?? []).join(" · ")}${hazards?.updatedAt ? ` · atualizado ${tempoAtras(hazards.updatedAt)}` : ""}`}</span></div>
+        {hazardsError ? <button onClick={() => refetchHazards()}>Tentar de novo</button> : <button onClick={() => escolherAba("desastres")}>Ver desastres →</button>}
+      </section>
       <main className="fd-list" aria-live="polite">
         {isLoading && <div className="fd-skeleton" aria-label="Carregando feed"><span /><span /><span /></div>}
         {isError && <p className="fd-empty">Não consegui carregar o feed agora. Tenta de novo em instantes.</p>}
@@ -517,6 +523,7 @@ const css = `
  color:#ecfeff;font-weight:800;background:rgba(20,60,70,.45);border:1px solid rgba(94,234,212,.55);
  backdrop-filter:blur(12px);box-shadow:0 0 20px rgba(45,212,191,.28),inset 0 1px 0 rgba(255,255,255,.16)}
 .fd-memory-btn svg{width:18px;height:18px;color:#2dd4bf}
+.fd-desastres-strip{max-width:880px;margin:6px auto 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border:1px solid rgba(251,113,133,.55);background:linear-gradient(160deg,rgba(60,12,20,.85),rgba(5,18,32,.92));clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}.fd-desastres-strip b{display:block;font-size:17px}.fd-desastres-strip span{color:#fda4af;font-size:13px}.fd-desastres-strip button{min-height:44px;padding:10px 16px;font-weight:900;cursor:pointer;color:#fff;background:linear-gradient(90deg,#e11d48,#f97316);border:1px solid rgba(253,164,175,.7);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
 .fd-tabs{max-width:880px;margin:22px auto 14px;display:flex;gap:9px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
 .fd-tabs::-webkit-scrollbar{display:none}
 .fd-tab{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:46px;padding:10px 15px;border-radius:999px;cursor:pointer;

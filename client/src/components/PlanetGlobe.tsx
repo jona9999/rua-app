@@ -108,6 +108,8 @@ interface Props {
   posts: Post[];
   grid?: GlobalWeatherGrid;
   hazards?: GlobalHazards;
+  hazardsError?: boolean;
+  onRetryHazards?: () => void;
   vulnerabilities?: GlobalVulnerabilityData;
   enso?: { period: string; anomalyC: number; phase: "el_nino_signal" | "la_nina_signal" | "neutral"; source?: string; intensidade?: string; cicloDesde?: string; transicao?: string | null; historico?: { period: string; anomalyC: number }[] };
   focusedWeather?: WeatherData;
@@ -234,7 +236,7 @@ function oQueAcontece(pt: GlobalWeatherPoint) {
   return partes.join(" · ");
 }
 
-export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, enso, focusedWeather, climateOutlook, climateOutlookLoading, climateOutlookError, onFocusChange }: Props) {
+export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetryHazards, vulnerabilities, enso, focusedWeather, climateOutlook, climateOutlookLoading, climateOutlookError, onFocusChange }: Props) {
   useTempo();
   const globeRef = useRef<CesiumGlobeHandle | null>(null);
   const [weatherLayer, setWeatherLayer] = useState<WeatherLayer>("heat");
@@ -518,17 +520,20 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
 
       <div className="planet-desastres" aria-live="polite">
         <a className="planet-risco-link" href="/risco-guerras">⚔ Risco de guerras — ver zonas e notícias →</a>
-        <div className="planet-picos-head"><b>Alertas de desastres naturais</b><span>{hazards ? `${hazards.events.length} eventos ativos · ${hazards.sources.join(" · ")} · atualizado às ${horaLocal(hazards.updatedAt)} (${rotuloFuso()})` : "carregando eventos oficiais"}</span></div>
-        <div className="planet-picos-lista">
-          {(hazards?.events ?? []).slice(0, 30).map((ev) => (
+        <div className="planet-picos-head"><b>🚨 Alertas de desastres naturais</b><span>{hazardsError ? "fontes oficiais indisponíveis agora" : hazards ? `${hazards.events.length} eventos ativos · ${hazards.sources.join(" · ")} · atualizado às ${horaLocal(hazards.updatedAt)} (${rotuloFuso()})` : "carregando eventos oficiais…"}</span></div>
+        {hazardsError && <button className="planet-retry" onClick={onRetryHazards}>Tentar de novo</button>}
+        <div className="planet-desastres-lista">
+          {[...(hazards?.events ?? [])].sort((a,b)=>({Red:0,Orange:1,Yellow:2,Green:3}[a.alertLevel]-{Red:0,Orange:1,Yellow:2,Green:3}[b.alertLevel]) || +new Date(b.observedAt)-+new Date(a.observedAt)).slice(0, 8).map((ev) => (
             <button key={ev.id} className={`desastre ${ev.alertLevel.toLowerCase()}`} onClick={() => { setSelectedHazard(ev); setSelectedPoint(null); focusAt(ev.latitude, ev.longitude); globeRef.current?.pointOfView({ lat: ev.latitude, lng: ev.longitude, altitude: 0.7 }, 900); }}>
-              <strong>{{ cyclone: "🌀 Ciclone", earthquake: "🌍 Terremoto", tsunami: "🌊 Tsunami/maremoto", flood: "🌧️ Enchente", wildfire: "🔥 Incêndio", drought: "☀️ Seca", volcano: "🌋 Vulcão" }[ev.kind]} · {ev.alertLevel}</strong>
+              <strong>{{ cyclone: "🌀 Ciclone", earthquake: "🌍 Terremoto", tsunami: "🌊 Tsunami/maremoto", flood: "🌧️ Enchente", wildfire: "🔥 Incêndio", drought: "☀️ Seca", volcano: "🌋 Vulcão" }[ev.kind]} · alerta {{Red:"vermelho",Orange:"laranja",Yellow:"amarelo",Green:"verde"}[ev.alertLevel]}</strong>
               <small>{ev.name}{ev.country ? ` · ${ev.country}` : ""}</small>
-              <small>{ev.severityText ?? ev.description} · {formatCoordinate(ev.latitude, ev.longitude)}</small>
+              <small>{ev.severityText ?? ev.description}</small>
+              <small>Fonte: {ev.source} · {new Date(ev.observedAt).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</small>
             </button>
           ))}
           {hazards && !hazards.events.length && <small>Nenhum evento ativo nas fontes oficiais agora.</small>}
         </div>
+        {(hazards?.events.length ?? 0) > 8 && <a className="planet-risco-link" href="/feed">Ver todos os {hazards!.events.length} desastres no feed →</a>}
       </div>
       {(weatherLayer === "heat" || weatherLayer === "cold") && (
         <div className="planet-picos" aria-live="polite">

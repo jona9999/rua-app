@@ -104,7 +104,7 @@ export default function Home() {
     staleTime: 5 * 60 * 1000,
     refetchInterval: 5 * 60 * 1000,
   });
-  const { data: globalHazards } = useQuery<GlobalHazards>({
+  const { data: globalHazards, isError: hazardsError, refetch: refetchHazards } = useQuery<GlobalHazards>({
     queryKey: ["/api/global-hazards"],
     staleTime: 5 * 60 * 1000,
     refetchInterval: 10 * 60 * 1000,
@@ -271,6 +271,8 @@ export default function Home() {
               posts={allPosts}
               grid={globalGrid}
               hazards={globalHazards}
+              hazardsError={hazardsError}
+              onRetryHazards={() => refetchHazards()}
               vulnerabilities={globalVulnerabilities}
               enso={enso}
               focusedWeather={weather}
