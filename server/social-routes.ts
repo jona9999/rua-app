@@ -283,7 +283,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
   app.post("/api/orgaos", exigirLogin, exigirAdmin, rateLimit(30, 60 * 60 * 1000), (req: any, res: Response) => {
     const cidade = String(req.body?.cidade ?? "").trim(); const orgao = String(req.body?.orgao ?? "");
     const email = String(req.body?.email ?? "").trim(); const site = String(req.body?.site ?? "").trim();
-    if (!cidade || !["secretaria", "camara"].includes(orgao)) return res.status(400).json({ error: "cidade e orgao (secretaria|camara) obrigatórios" });
+    if (!cidade || !["secretaria","camara","saude","delegacia_mulher","delegacia","meio_ambiente","educacao","transporte"].includes(orgao)) return res.status(400).json({ error: "cidade e orgao (secretaria|camara) obrigatórios" });
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "email inválido" });
     db().prepare("INSERT INTO orgaos_cidade (cidade, uf, orgao, email, site, fonte) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(cidade, orgao) DO UPDATE SET email=excluded.email, site=excluded.site, fonte=excluded.fonte")
       .run(cidade, String(req.body?.uf ?? "").slice(0, 2) || null, orgao, email || null, site || null, String(req.body?.fonte ?? "cadastrado pelo admin").slice(0, 300));
@@ -291,7 +291,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
   });
   app.post("/api/publicacoes/:id/encaminhar", exigirLogin, rateLimit(30, 60 * 60 * 1000), (req: any, res: Response) => {
     const orgao = String(req.body?.orgao ?? "");
-    if (!["secretaria", "camara"].includes(orgao)) return res.status(400).json({ error: "orgao inválido" });
+    if (!["secretaria","camara","saude","delegacia_mulher","delegacia","meio_ambiente","educacao","transporte"].includes(orgao)) return res.status(400).json({ error: "orgao inválido" });
     const pub = db().prepare("SELECT id FROM publicacoes WHERE id = ?").get(req.params.id);
     if (!pub) return res.status(404).json({ error: "Publicação não encontrada" });
     db().prepare("INSERT OR IGNORE INTO encaminhamentos (id, publicacao_id, user_id, orgao, cidade) VALUES (?, ?, ?, ?, ?)")

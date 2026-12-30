@@ -173,6 +173,7 @@ function initDb(): Database.Database {
   try {
     const ins = instance.prepare("INSERT OR IGNORE INTO orgaos_cidade (cidade, uf, orgao, email, site, fonte) VALUES (?, 'BA', ?, ?, ?, ?)");
     ins.run("Souto Soares", "secretaria", "gabinete@soutosoares.ba.gov.br", "https://www.soutosoares.ba.gov.br", "Diário Oficial do Município (soutosoares.ba.gov.br) — email do gabinete da Prefeitura; email direto da Secretaria de Infraestrutura não publicado");
+    ins.run("Souto Soares", "saude", "secretariasaude@soutosoares.ba.gov.br", "https://www.soutosoares.ba.gov.br", "Diário Oficial do Município — Fundo Municipal de Saúde (soutosoares.ba.gov.br)");
     ins.run("Souto Soares", "camara", "camarasoutosoares@hotmail.com", "https://www.cmsoutosoares.ba.gov.br", "Timbre oficial da Câmara Municipal no Diário Oficial (cmsoutosoares.ba.gov.br)");
   } catch {}
   setInterval(() => { try { salvarNoTurso(() => instance.serialize()); } catch {} }, 20000); (globalThis as any).__ruaSalvar = () => { try { salvarNoTurso(() => instance.serialize()); } catch {} };

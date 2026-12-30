@@ -1282,3 +1282,13 @@ html,body{overflow-x:hidden;max-width:100vw}
 .com-wrap{width:100%}
 .com-card{flex-wrap:wrap}.com-info{flex:1 1 160px}.com-acoes{flex-direction:row;display:flex}
 .com-info small{white-space:normal}
+
+.den-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.den-cat{display:grid;gap:4px;justify-items:start;text-align:left;padding:14px;min-height:96px;color:#e2f4ff;background:linear-gradient(160deg,#0d2a47,#071a30);border:1px solid rgba(34,211,238,.45);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+.den-cat svg{color:#22d3ee}.den-cat small{color:#a5c8dd}
+.den-cat.on{border-color:#f97316;box-shadow:0 0 16px rgba(249,115,22,.45)}.den-cat.on svg{color:#f97316}
+.den-emergencia{display:grid;gap:6px;padding:16px;background:rgba(220,38,38,.16);border:1px solid rgba(248,113,113,.7);color:#fecaca;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+.den-emergencia a{color:#fff;font-weight:900}
+.den-anonimo{display:flex;gap:8px;align-items:center;color:#a5c8dd}
+.den-enviar{min-height:48px;font-weight:800;color:#fdba74;background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.55);text-align:left;padding:10px 12px}
+.den-link-feed{display:block;margin:14px;padding:16px;text-align:center;font-weight:900;color:#041226;background:linear-gradient(90deg,#f97316,#fb923c);text-decoration:none;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}

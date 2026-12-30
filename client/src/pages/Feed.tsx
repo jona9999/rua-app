@@ -495,6 +495,7 @@ export default function Feed() {
         </p>
       </main>
 
+      <a className="den-link-feed" href="/denuncias">🏛 Denunciar por assunto → órgão certo</a>
       <BottomNav />
     </div>
   );
