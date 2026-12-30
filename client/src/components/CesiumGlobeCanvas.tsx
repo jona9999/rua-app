@@ -87,11 +87,124 @@ function vulnerabilityColor(country: GlobalVulnerabilityCountry, layer: Vulnerab
 
 function weatherColor(point: GlobalWeatherPoint, layer: WeatherLayer) {
   if (layer === "storms") return point.weatherCode >= 95 || point.capeJkg >= 1200 ? "#92a8d5" : "#e9ba68";
-  const t = point.temperatureC;
-  if (t <= -30) return "#312e81"; if (t <= -20) return "#1d4ed8"; if (t <= -10) return "#0284c7";
-  if (t <= 0) return "#38bdf8"; if (t <= 10) return "#2dd4bf"; if (t <= 20) return "#a3e635";
-  if (t <= 28) return "#facc15"; if (t <= 34) return "#fb923c"; if (t <= 40) return "#f97316";
-  return "#dc2626";
+  const [r, g, b] = corTemperatura(point.temperatureC);
+  return `rgb(${r},${g},${b})`;
+}
+
+// Escala contínua de temperatura (interpolação RGB entre paradas) — sem degraus.
+const ESCALA_TEMP: Array<[number, number, number, number]> = [
+  [-45, 30, 27, 110], [-35, 49, 46, 180], [-25, 29, 100, 230], [-15, 2, 150, 220],
+  [-5, 56, 200, 248], [5, 45, 220, 180], [15, 150, 230, 60], [22, 250, 210, 30],
+  [28, 251, 150, 50], [34, 249, 100, 20], [40, 230, 40, 35], [46, 160, 20, 30],
+];
+function corTemperatura(t: number): [number, number, number] {
+  const stops = ESCALA_TEMP;
+  if (t <= stops[0][0]) return [stops[0][1], stops[0][2], stops[0][3]];
+  for (let i = 1; i < stops.length; i++) {
+    if (t <= stops[i][0]) {
+      const [t0, r0, g0, b0] = stops[i - 1];
+      const [t1, r1, g1, b1] = stops[i];
+      const f = (t - t0) / (t1 - t0);
+      return [Math.round(r0 + (r1 - r0) * f), Math.round(g0 + (g1 - g0) * f), Math.round(b0 + (b1 - b0) * f)];
+    }
+  }
+  const last = stops[stops.length - 1];
+  return [last[1], last[2], last[3]];
+}
+
+export interface PontoFino { latitude: number; longitude: number; temperatureC: number }
+
+// Grade fina 10° (16×36 = 576 pontos reais do GFS; 7,5° estoura o limite/min do Open-Meteo) buscada direto do
+// aparelho do usuário — não gasta a cota do IP compartilhado do servidor.
+// Cache de 1h no aparelho; sem ela, cai pra grade 15° do servidor.
+let gradeFinaMemoria: { ts: number; pontos: PontoFino[] } | null = null;
+async function buscarGradeFina(): Promise<PontoFino[]> {
+  const HORA = 60 * 60 * 1000;
+  if (gradeFinaMemoria && Date.now() - gradeFinaMemoria.ts < HORA) return gradeFinaMemoria.pontos;
+  try {
+    const salvo = JSON.parse(localStorage.getItem("rua-grade-fina-v1") ?? "null") as { ts: number; pontos: PontoFino[] } | null;
+    if (salvo?.pontos?.length > 400 && Date.now() - salvo.ts < HORA) {
+      gradeFinaMemoria = salvo;
+      return salvo.pontos;
+    }
+  } catch { /* cache ilegível: busca de novo */ }
+  const lats = Array.from({ length: 16 }, (_, i) => -75 + i * 10);
+  const lngs = Array.from({ length: 36 }, (_, i) => -180 + i * 10);
+  const faixas: number[][] = [];
+  for (let i = 0; i < lats.length; i += 8) faixas.push(lats.slice(i, i + 8));
+  const respostas = await Promise.all(faixas.map(async (faixa) => {
+    const coords = faixa.flatMap((latitude) => lngs.map((longitude) => ({ latitude, longitude })));
+    const params = new URLSearchParams({
+      latitude: coords.map((c) => c.latitude).join(","),
+      longitude: coords.map((c) => c.longitude).join(","),
+      current: "temperature_2m", timezone: "GMT", cell_selection: "nearest",
+    });
+    const r = await fetch(`https://api.open-meteo.com/v1/gfs?${params}`);
+    if (!r.ok) throw new Error(`grade fina ${r.status}`);
+    const payload = await r.json() as Array<{ latitude: number; longitude: number; current?: { temperature_2m?: number } }>;
+    return (Array.isArray(payload) ? payload : []).flatMap((item, idx) =>
+      Number.isFinite(item.current?.temperature_2m)
+        ? [{ latitude: coords[idx].latitude, longitude: coords[idx].longitude, temperatureC: item.current!.temperature_2m! }]
+        : []);
+  }));
+  const pontos = respostas.flat();
+  if (pontos.length < 400) throw new Error("grade fina incompleta");
+  gradeFinaMemoria = { ts: Date.now(), pontos };
+  try { localStorage.setItem("rua-grade-fina-v1", JSON.stringify(gradeFinaMemoria)); } catch { /* sem espaço: segue em memória */ }
+  return pontos;
+}
+
+// Textura equirretangular interpolada (bilinear suavizado) a partir da grade
+// regular: manchas orgânicas sem quadrados, exatas nos pontos medidos.
+// Gerada 1× por conjunto de dados e aplicada como material no Cesium
+// (sincronizada à câmera — nunca overlay 2D).
+const texturaCache = new Map<string, HTMLCanvasElement>();
+function texturaTemperatura(pontos: PontoFino[]): HTMLCanvasElement | null {
+  if (pontos.length < 24) return null;
+  const chave = `${pontos.length}:${pontos[0].temperatureC.toFixed(1)}:${pontos[pontos.length - 1].temperatureC.toFixed(1)}`;
+  const emCache = texturaCache.get(chave);
+  if (emCache) return emCache;
+  const lats = [...new Set(pontos.map((p) => p.latitude))].sort((a, b) => a - b);
+  const lngs = [...new Set(pontos.map((p) => p.longitude))].sort((a, b) => a - b);
+  if (lats.length < 3 || lngs.length < 3) return null;
+  const grade = new Map<string, number>();
+  pontos.forEach((p) => grade.set(`${p.latitude},${p.longitude}`, p.temperatureC));
+  const valor = (lat: number, lng: number) => grade.get(`${lat},${lng}`) ?? 15;
+  const passoLat = lats[1] - lats[0];
+  const passoLng = lngs[1] - lngs[0];
+  const suave = (f: number) => f * f * (3 - 2 * f);
+  const W = 1440, H = 720;
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const img = ctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    const lat = 90 - ((y + 0.5) / H) * 180;
+    const latClamp = Math.max(lats[0], Math.min(lats[lats.length - 1], lat));
+    const fi = (latClamp - lats[0]) / passoLat;
+    const i0 = Math.min(lats.length - 2, Math.floor(fi));
+    const fy = suave(Math.max(0, Math.min(1, fi - i0)));
+    for (let x = 0; x < W; x++) {
+      const lng = -180 + ((x + 0.5) / W) * 360;
+      const fj = (lng - lngs[0]) / passoLng;
+      const j0 = ((Math.floor(fj) % lngs.length) + lngs.length) % lngs.length;
+      const j1 = (j0 + 1) % lngs.length;
+      const fx = suave(fj - Math.floor(fj));
+      const t00 = valor(lats[i0], lngs[j0]), t01 = valor(lats[i0], lngs[j1]);
+      const t10 = valor(lats[i0 + 1], lngs[j0]), t11 = valor(lats[i0 + 1], lngs[j1]);
+      const t = (t00 * (1 - fx) + t01 * fx) * (1 - fy) + (t10 * (1 - fx) + t11 * fx) * fy;
+      const [r, g, b] = corTemperatura(t);
+      const idx = (y * W + x) * 4;
+      img.data[idx] = r; img.data[idx + 1] = g; img.data[idx + 2] = b;
+      // Bem visível, mais forte nos extremos, continentes ainda legíveis
+      img.data[idx + 3] = Math.round(255 * Math.min(0.76, 0.55 + Math.abs(t - 14) / 140));
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  texturaCache.clear();
+  texturaCache.set(chave, canvas);
+  return canvas;
 }
 
 const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGlobeCanvas(props, ref) {
@@ -100,6 +213,12 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
   const cesiumRef = useRef<CesiumLibrary | null>(null);
   const pendingViewRef = useRef<{ view: { lat: number; lng: number; altitude: number }; duration: number } | null>(null);
   const [cesiumReady, setCesiumReady] = useState(false);
+  const [gradeFina, setGradeFina] = useState<PontoFino[]>([]);
+  useEffect(() => {
+    let ativo = true;
+    buscarGradeFina().then((pontos) => { if (ativo) setGradeFina(pontos); }).catch(() => undefined);
+    return () => { ativo = false; };
+  }, []);
   const [globoErro, setGloboErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const propsRef = useRef(props);
@@ -292,39 +411,44 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     if (!viewer || !Cesium || viewer.isDestroyed()) return;
     viewer.entities.removeAll();
 
-    props.weatherPoints.forEach((point, index) => {
-      const cor = Cesium.Color.fromCssColorString(weatherColor(point, props.weatherLayer));
-      if (props.weatherLayer === "heat" || props.weatherLayer === "cold") {
-        // Célula de calor/frio do planeta inteiro (grade 15°), sincronizada à câmera
+    if (props.weatherLayer === "heat" || props.weatherLayer === "cold") {
+      // Manchas suaves/orgânicas: textura interpolada da grade fina 10°
+      // (fallback grade 15° do servidor), material Cesium sincronizado.
+      const fonte: PontoFino[] = gradeFina.length ? gradeFina : props.weatherPoints;
+      const textura = texturaTemperatura(fonte);
+      if (textura) {
         viewer.entities.add({
-          id: `weather:${index}`,
+          id: "manchas-temperatura",
           rectangle: {
-            coordinates: Cesium.Rectangle.fromDegrees(point.longitude - 7.5, Math.max(-85, point.latitude - 7.5), point.longitude + 7.5, Math.min(85, point.latitude + 7.5)),
-            material: cor.withAlpha(0.55), outline: true, outlineColor: cor.withAlpha(0.9),
+            coordinates: Cesium.Rectangle.fromDegrees(-180, -90, 180, 90),
+            material: new Cesium.ImageMaterialProperty({ image: textura, transparent: true }),
+            granularity: Cesium.Math.toRadians(2),
             height: 6_000,
           },
         });
-      } else {
+      }
+      // Picos exatos (°C real do ponto da grade), espaçados pra não poluir
+      const ordenados = [...fonte].sort((a, b) => props.weatherLayer === "heat" ? b.temperatureC - a.temperatureC : a.temperatureC - b.temperatureC);
+      const picos: PontoFino[] = [];
+      for (const pt of ordenados) {
+        if (picos.every((e) => Math.abs(e.latitude - pt.latitude) + Math.abs(e.longitude - pt.longitude) >= 28)) picos.push(pt);
+        if (picos.length >= 6) break;
+      }
+      picos.forEach((pt) => {
+        const [r, g, b] = corTemperatura(pt.temperatureC);
+        viewer.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(pt.longitude, pt.latitude, 30_000),
+          point: { pixelSize: 11, color: Cesium.Color.WHITE, outlineColor: new Cesium.Color(r / 255, g / 255, b / 255, 1), outlineWidth: 3 },
+          label: { text: `${pt.temperatureC.toFixed(1)}°C`, font: "bold 13px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -19), disableDepthTestDistance: Number.POSITIVE_INFINITY },
+        });
+      });
+    } else {
+      props.weatherPoints.forEach((point, index) => {
+        const cor = Cesium.Color.fromCssColorString(weatherColor(point, props.weatherLayer));
         viewer.entities.add({
           id: `weather:${index}`,
           position: Cesium.Cartesian3.fromDegrees(point.longitude, point.latitude, 8_000),
           point: { pixelSize: 7, color: cor.withAlpha(0.85), outlineColor: Cesium.Color.WHITE.withAlpha(0.6), outlineWidth: 1 },
-        });
-      }
-    });
-    if (props.weatherLayer === "heat" || props.weatherLayer === "cold") {
-      const ordenados = [...props.weatherPoints].sort((a, b) => props.weatherLayer === "heat" ? b.temperatureC - a.temperatureC : a.temperatureC - b.temperatureC);
-      const picos: GlobalWeatherPoint[] = [];
-      for (const pt of ordenados) {
-        if (picos.every((e) => Math.abs(e.latitude - pt.latitude) + Math.abs(e.longitude - pt.longitude) >= 30)) picos.push(pt);
-        if (picos.length >= 6) break;
-      }
-      picos.forEach((pt) => {
-        const valor = pt.temperatureC;
-        viewer.entities.add({
-          position: Cesium.Cartesian3.fromDegrees(pt.longitude, pt.latitude, 30_000),
-          point: { pixelSize: 10, color: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString(weatherColor(pt, props.weatherLayer)), outlineWidth: 3 },
-          label: { text: `${valor.toFixed(0)}°C`, font: "bold 12px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -18), disableDepthTestDistance: Number.POSITIVE_INFINITY },
         });
       });
     }
@@ -441,7 +565,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
         });
       });
     }
-  }, [cesiumReady, props.eventsEnabled, props.ensoEnabled, props.ensoPhase, props.hazards, props.posts, props.vulnerabilityCountries, props.vulnerabilityLayer, props.weatherLayer, props.weatherPoints, props.windArcs]);
+  }, [cesiumReady, gradeFina, props.eventsEnabled, props.ensoEnabled, props.ensoPhase, props.hazards, props.posts, props.vulnerabilityCountries, props.vulnerabilityLayer, props.weatherLayer, props.weatherPoints, props.windArcs]);
 
   return (
     <div className="cesium-globe-wrap">

@@ -539,7 +539,7 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
         <div className="planet-picos" aria-live="polite">
           <div className="planet-picos-head">
             <b>{weatherLayer === "heat" ? "Picos de calor agora" : "Picos de frio agora"}</b>
-            <span>{grid ? `${grid.points.length} células · atualizado às ${horaLocal(grid.updatedAt)} (${rotuloFuso()}) · dado do modelo renova a cada hora` : "carregando grade global"}</span>
+            <span>{grid ? `manchas suaves de 576 pontos reais (grade 10° GFS) · atualizado às ${horaLocal(grid.updatedAt)} (${rotuloFuso()}) · toque num local pra ver o dado exato dele` : "carregando grade global"}</span>
           </div>
           <div className="planet-modo-local" role="tablist" aria-label="Onde ver">
             <button role="tab" aria-selected={modoLocal === "eu"} className={modoLocal === "eu" ? "selected" : ""} onClick={ondeEstou}>📍 Onde eu estou</button>
@@ -566,7 +566,7 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
             ))}
           </div>
           )}
-          <div className="planet-escala"><span>-40°</span><i /><span>0°</span><i className="quente" /><span>+45°</span></div>
+          <div className="planet-escala" aria-label="Escala de temperatura das manchas"><span>-45°</span><i /><span>-20°</span><i className="meio" /><span>5°</span><i className="quente" /><span>25°</span><i className="extremo" /><span>+45°</span></div>
         </div>
       )}
       <div className={`planet-stage ${mapMode ? "street-view" : ""}`}>
