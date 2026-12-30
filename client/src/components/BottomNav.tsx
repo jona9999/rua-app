@@ -1,5 +1,5 @@
 import { useLocation } from "wouter";
-import { Home, Bot, Plus, CircleUserRound, Rss } from "lucide-react";
+import { Home, Users, Plus, CircleUserRound, Rss } from "lucide-react";
 
 /** Navegação principal: 4 destinos + ação central de denunciar. */
 export default function BottomNav() {
@@ -21,9 +21,7 @@ export default function BottomNav() {
         onClick={() => window.dispatchEvent(new CustomEvent("openComposer"))} data-testid="nav-denunciar">
         <Plus aria-hidden />
       </button>
-      <button className="bn-item" onClick={() => window.dispatchEvent(new CustomEvent("openJarvis"))} data-testid="nav-jarvis">
-        <Bot aria-hidden /><span>JARVIS</span>
-      </button>
+{item("/comunidades", "Comunidades", Users)}
       {item("/perfil", "Perfil", CircleUserRound)}
     </nav>
   );

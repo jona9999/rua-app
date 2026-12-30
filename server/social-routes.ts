@@ -45,7 +45,7 @@ function publicacaoJson(row: any) {
     texto: row.texto, categoria: row.categoria, local: row.local,
     lat: row.lat, lng: row.lng, midiaUrl: row.midia_url, midiaTipo: row.midia_tipo,
     altText: row.alt_text, sensivel: !!row.sensivel, status: row.status,
-    motivo: row.motivo, likes: row.likes, createdAt: row.created_at,
+    motivo: row.motivo, likes: row.likes, createdAt: row.created_at, comunidadeId: row.comunidade_id ?? null,
   };
 }
 const SELECT_PUB = `SELECT p.*, u.username, u.handle, u.avatar_url FROM publicacoes p JOIN users u ON u.id = p.user_id`;
@@ -164,7 +164,9 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     const usuario = (req as any).usuario as UsuarioSessao;
     if (usuario.restritoAte && new Date(usuario.restritoAte) > new Date())
       return res.status(403).json({ error: `Postagem pausada até ${usuario.restritoAte} por violação das diretrizes.` });
-    const { texto, categoria, local, lat, lng, altText, sensivel, midiaBase64, midiaMime } = req.body ?? {};
+    const { texto, categoria, local, lat, lng, altText, sensivel, midiaBase64, midiaMime, comunidadeId } = req.body ?? {};
+    let comunidade_id: string | null = null;
+    if (comunidadeId) { const m = db().prepare("SELECT 1 FROM comunidade_membros WHERE comunidade_id=? AND user_id=?").get(String(comunidadeId), usuario.id); if (!m) return res.status(403).json({ error: "Entre na comunidade para postar nela" }); comunidade_id = String(comunidadeId); }
     if (!texto || typeof texto !== "string" || texto.trim().length < 2)
       return res.status(400).json({ error: "Escreva algo para publicar" });
     if (texto.length > 2000) return res.status(400).json({ error: "Texto muito longo (máx. 2000)" });
@@ -180,13 +182,13 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
       midia: midia ? { buffer: midia.buffer, tipo: midia.tipo } : null,
     });
     const id = randomUUID();
-    db().prepare(`INSERT INTO publicacoes (id, user_id, texto, categoria, local, lat, lng, midia_url, midia_tipo, alt_text, sensivel, status, motivo)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    db().prepare(`INSERT INTO publicacoes (id, user_id, texto, categoria, local, lat, lng, midia_url, midia_tipo, alt_text, sensivel, status, motivo, comunidade_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(id, usuario.id, texto.trim(),
         ["comunidade", "infraestrutura", "clima", "desastres", "politica"].includes(categoria) ? categoria : "comunidade",
         local ?? null, typeof lat === "number" ? lat : null, typeof lng === "number" ? lng : null,
         midia?.url ?? null, midia?.tipo ?? null, altText ?? null,
-        moderacao.sensivel ? 1 : 0, moderacao.status, moderacao.motivos.join("; ") || null);
+        moderacao.sensivel ? 1 : 0, moderacao.status, moderacao.motivos.join("; ") || null, comunidade_id);
     const pub = publicacaoJson(db().prepare(`${SELECT_PUB} WHERE p.id = ?`).get(id));
     if (moderacao.status === "aprovado" || moderacao.status === "restrito") emitir("nova_publicacao", pub);
     return res.status(201).json({
@@ -203,6 +205,99 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     const pubs = (db().prepare(`${SELECT_PUB} WHERE p.status IN ('aprovado','restrito') ORDER BY p.created_at DESC LIMIT 50`)
       .all() as any[]).map(publicacaoJson);
     res.json(pubs);
+  });
+
+
+  // ── Comunidades ─────────────────────────────────────────
+  const comunidadeJson = (row: any, userId: string) => ({
+    id: row.id, nome: row.nome, descricao: row.descricao, cidade: row.cidade,
+    donoId: row.dono_id, dono: row.dono_nome, oficial: !!row.oficial,
+    membros: row.membros, posts: row.posts, souMembro: !!row.sou_membro,
+    souDono: row.dono_id === userId, createdAt: row.created_at,
+  });
+  const SELECT_COM = `SELECT c.*, u.username AS dono_nome,
+    (SELECT COUNT(*) FROM comunidade_membros m WHERE m.comunidade_id = c.id) AS membros,
+    (SELECT COUNT(*) FROM publicacoes p WHERE p.comunidade_id = c.id AND p.status IN ('aprovado','restrito')) AS posts,
+    EXISTS(SELECT 1 FROM comunidade_membros m2 WHERE m2.comunidade_id = c.id AND m2.user_id = ?) AS sou_membro
+    FROM comunidades c JOIN users u ON u.id = c.dono_id`;
+
+  app.get("/api/comunidades", exigirLogin, (req: any, res: Response) => {
+    const rows = db().prepare(`${SELECT_COM} ORDER BY c.oficial DESC, membros DESC, c.created_at ASC`).all(req.usuario.id) as any[];
+    res.json(rows.map((r) => comunidadeJson(r, req.usuario.id)));
+  });
+  app.post("/api/comunidades", exigirLogin, rateLimit(5, 60 * 60 * 1000), (req: any, res: Response) => {
+    const nome = String(req.body?.nome ?? "").trim();
+    const descricao = String(req.body?.descricao ?? "").trim();
+    const cidade = String(req.body?.cidade ?? "").trim();
+    if (nome.length < 3 || nome.length > 60) return res.status(400).json({ error: "Nome da comunidade: 3 a 60 caracteres" });
+    if (descricao.length > 300) return res.status(400).json({ error: "Descrição muito longa (máx. 300)" });
+    if (cidade.length > 80) return res.status(400).json({ error: "Cidade muito longa" });
+    if (db().prepare("SELECT id FROM comunidades WHERE lower(nome) = lower(?)").get(nome))
+      return res.status(409).json({ error: "Já existe uma comunidade com esse nome" });
+    const id = randomUUID();
+    db().prepare("INSERT INTO comunidades (id, nome, descricao, cidade, dono_id) VALUES (?, ?, ?, ?, ?)")
+      .run(id, nome, descricao || null, cidade || null, req.usuario.id);
+    db().prepare("INSERT INTO comunidade_membros (comunidade_id, user_id, papel) VALUES (?, ?, 'dono')").run(id, req.usuario.id);
+    const row = db().prepare(`${SELECT_COM} WHERE c.id = ?`).get(req.usuario.id, id) as any;
+    return res.status(201).json(comunidadeJson(row, req.usuario.id));
+  });
+  app.get("/api/comunidades/:id", exigirLogin, (req: any, res: Response) => {
+    const row = db().prepare(`${SELECT_COM} WHERE c.id = ?`).get(req.usuario.id, req.params.id) as any;
+    if (!row) return res.status(404).json({ error: "Comunidade não encontrada" });
+    const pubs = (db().prepare(`${SELECT_PUB} WHERE p.comunidade_id = ? AND p.status IN ('aprovado','restrito') ORDER BY p.created_at DESC LIMIT 50`)
+      .all(req.params.id) as any[]).map(publicacaoJson);
+    res.json({ ...comunidadeJson(row, req.usuario.id), publicacoes: pubs });
+  });
+  app.post("/api/comunidades/:id/entrar", exigirLogin, rateLimit(30, 60 * 60 * 1000), (req: any, res: Response) => {
+    const com = db().prepare("SELECT id FROM comunidades WHERE id = ?").get(req.params.id);
+    if (!com) return res.status(404).json({ error: "Comunidade não encontrada" });
+    db().prepare("INSERT OR IGNORE INTO comunidade_membros (comunidade_id, user_id) VALUES (?, ?)").run(req.params.id, req.usuario.id);
+    const row = db().prepare(`${SELECT_COM} WHERE c.id = ?`).get(req.usuario.id, req.params.id) as any;
+    res.json(comunidadeJson(row, req.usuario.id));
+  });
+  app.post("/api/comunidades/:id/sair", exigirLogin, rateLimit(30, 60 * 60 * 1000), (req: any, res: Response) => {
+    const com = db().prepare("SELECT dono_id FROM comunidades WHERE id = ?").get(req.params.id) as any;
+    if (!com) return res.status(404).json({ error: "Comunidade não encontrada" });
+    if (com.dono_id === req.usuario.id) return res.status(400).json({ error: "Quem criou a comunidade não sai dela" });
+    db().prepare("DELETE FROM comunidade_membros WHERE comunidade_id = ? AND user_id = ?").run(req.params.id, req.usuario.id);
+    const row = db().prepare(`${SELECT_COM} WHERE c.id = ?`).get(req.usuario.id, req.params.id) as any;
+    res.json(comunidadeJson(row, req.usuario.id));
+  });
+  // Dono modera: remover post da própria comunidade
+  app.delete("/api/comunidades/:id/publicacoes/:pubId", exigirLogin, rateLimit(60, 60 * 60 * 1000), (req: any, res: Response) => {
+    const com = db().prepare("SELECT dono_id FROM comunidades WHERE id = ?").get(req.params.id) as any;
+    if (!com) return res.status(404).json({ error: "Comunidade não encontrada" });
+    if (com.dono_id !== req.usuario.id && !req.usuario.isAdmin) return res.status(403).json({ error: "Só quem criou a comunidade modera" });
+    db().prepare("UPDATE publicacoes SET status='removido', motivo='removido pela moderação da comunidade' WHERE id=? AND comunidade_id=?")
+      .run(req.params.pubId, req.params.id);
+    res.json({ ok: true });
+  });
+
+
+  // ── Encaminhar denúncia ao órgão (Secretaria / Câmara) ──
+  app.get("/api/orgaos", exigirLogin, (req: any, res: Response) => {
+    const cidade = String(req.query.cidade ?? "Souto Soares").slice(0, 80);
+    const rows = db().prepare("SELECT * FROM orgaos_cidade WHERE lower(cidade) = lower(?)").all(cidade) as any[];
+    res.json({ cidade, orgaos: rows.map((r) => ({ orgao: r.orgao, email: r.email, site: r.site, fonte: r.fonte })) });
+  });
+  app.post("/api/orgaos", exigirLogin, exigirAdmin, rateLimit(30, 60 * 60 * 1000), (req: any, res: Response) => {
+    const cidade = String(req.body?.cidade ?? "").trim(); const orgao = String(req.body?.orgao ?? "");
+    const email = String(req.body?.email ?? "").trim(); const site = String(req.body?.site ?? "").trim();
+    if (!cidade || !["secretaria", "camara"].includes(orgao)) return res.status(400).json({ error: "cidade e orgao (secretaria|camara) obrigatórios" });
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "email inválido" });
+    db().prepare("INSERT INTO orgaos_cidade (cidade, uf, orgao, email, site, fonte) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(cidade, orgao) DO UPDATE SET email=excluded.email, site=excluded.site, fonte=excluded.fonte")
+      .run(cidade, String(req.body?.uf ?? "").slice(0, 2) || null, orgao, email || null, site || null, String(req.body?.fonte ?? "cadastrado pelo admin").slice(0, 300));
+    res.json({ ok: true });
+  });
+  app.post("/api/publicacoes/:id/encaminhar", exigirLogin, rateLimit(30, 60 * 60 * 1000), (req: any, res: Response) => {
+    const orgao = String(req.body?.orgao ?? "");
+    if (!["secretaria", "camara"].includes(orgao)) return res.status(400).json({ error: "orgao inválido" });
+    const pub = db().prepare("SELECT id FROM publicacoes WHERE id = ?").get(req.params.id);
+    if (!pub) return res.status(404).json({ error: "Publicação não encontrada" });
+    db().prepare("INSERT OR IGNORE INTO encaminhamentos (id, publicacao_id, user_id, orgao, cidade) VALUES (?, ?, ?, ?, ?)")
+      .run(randomUUID(), req.params.id, req.usuario.id, orgao, String(req.body?.cidade ?? "").slice(0, 80) || null);
+    const total = (db().prepare("SELECT COUNT(*) AS t FROM encaminhamentos WHERE publicacao_id = ? AND orgao = ?").get(req.params.id, orgao) as any).t;
+    res.json({ ok: true, orgao, encaminhamentos: total, status: "encaminhada ao órgão" });
   });
 
   app.get("/api/votos", exigirLogin, (_req, res) => {

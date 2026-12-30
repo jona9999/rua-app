@@ -125,6 +125,48 @@ function MidiaFeed({ item }: { item: ItemFeed }) {
   );
 }
 
+
+function EncaminharOrgao({ item }: { item: ItemFeed }) {
+  const [orgaos, setOrgaos] = useState<any[] | null>(null);
+  const [feito, setFeito] = useState<string[]>([]);
+  const cidade = (item.local || "Souto Soares").split(/[-,]/)[0].trim() || "Souto Soares";
+  const abrir = async () => {
+    if (orgaos) return setOrgaos(null);
+    const r = await fetch(`/api/orgaos?cidade=${encodeURIComponent(cidade)}`, { credentials: "include" });
+    const j = await r.json().catch(() => ({ orgaos: [] }));
+    setOrgaos(j.orgaos ?? []);
+  };
+  const enviar = async (o: any) => {
+    const rotulo = o.orgao === "secretaria" ? "Secretaria de Infraestrutura" : "Câmara de Vereadores";
+    const assunto = `Denúncia de infraestrutura — ${cidade} (protocolo R.U.A. ${item.publicacaoId})`;
+    const corpo = `Olá, ${rotulo} de ${cidade}.\n\nProblema denunciado pela comunidade na R.U.A. — Rede Urbana de Ação:\n\n${item.titulo}\n${item.mensagem}\n\nLocal: ${item.local || cidade}${item.midiaUrl ? `\nFoto/vídeo: ${location.origin}${item.midiaUrl}` : ""}\nProtocolo R.U.A.: ${item.publicacaoId}\n\nSolicito providências e retorno. Obrigado.`;
+    await fetch(`/api/publicacoes/${item.publicacaoId}/encaminhar`, { method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgao: o.orgao, cidade }) }).catch(() => {});
+    setFeito([...feito, o.orgao]);
+    location.href = `mailto:${o.email}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
+  };
+  return (
+    <span className="fd-encaminhar">
+      <button onClick={abrir} data-testid="encaminhar-orgao">🏛 Enviar ao órgão</button>
+      {orgaos && (
+        <span className="fd-encaminhar-box">
+          {["secretaria", "camara"].map((tipo) => {
+            const o = orgaos.find((x) => x.orgao === tipo);
+            const rotulo = tipo === "secretaria" ? "Secretaria de Infraestrutura" : "Câmara de Vereadores";
+            if (!o?.email) return <small key={tipo}>{rotulo} de {cidade}: email oficial não encontrado{o?.site ? <> — <a href={o.site} target="_blank" rel="noreferrer">site/ouvidoria</a></> : ""}</small>;
+            return (
+              <button key={tipo} onClick={() => enviar(o)}>
+                {feito.includes(tipo) ? "✓ Encaminhada — " : "✉ "}Enviar para a {tipo === "secretaria" ? "Secretaria" : "Câmara"} ({o.email})
+              </button>
+            );
+          })}
+          <small>Abre seu app de email com tudo pronto — quem envia é você.</small>
+        </span>
+      )}
+    </span>
+  );
+}
+
 export default function Feed() {
   const { memoria, atualizar, alternarLista, registrarCategoriaVista, apagarMemoria, exportarMemoria } = useMemoria();
   const [ordenacao, setOrdenacao] = useState<"alta"|"novo"|"top">("alta");
@@ -438,6 +480,7 @@ export default function Feed() {
                     alert(r.ok ? "Denúncia enviada. Obrigado por cuidar da comunidade." : "Entre para denunciar.");
                   }}>Denunciar</button>
                 )}
+                {item.publicacaoId && item.categoria === "infraestrutura" && <EncaminharOrgao item={item} />}
                 {item.fonteUrl && (
                   <a href={item.fonteUrl} target="_blank" rel="noreferrer">Ver fonte</a>
                 )}

@@ -129,6 +129,52 @@ function initDb(): Database.Database {
 
   const colunasPub = (instance.prepare("PRAGMA table_info(publicacoes)").all() as any[]).map((c) => c.name);
   if (colunasPub.length && !colunasPub.includes("validada")) instance.exec("ALTER TABLE publicacoes ADD COLUMN validada INTEGER DEFAULT 0");
+  if (colunasPub.length && !colunasPub.includes("comunidade_id")) instance.exec("ALTER TABLE publicacoes ADD COLUMN comunidade_id TEXT");
+  instance.exec(`
+    CREATE TABLE IF NOT EXISTS comunidades (
+      id TEXT PRIMARY KEY, nome TEXT NOT NULL, descricao TEXT, cidade TEXT,
+      dono_id TEXT NOT NULL, oficial INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS comunidade_membros (
+      comunidade_id TEXT NOT NULL, user_id TEXT NOT NULL,
+      papel TEXT DEFAULT 'membro', created_at DATETIME DEFAULT (datetime('now')),
+      PRIMARY KEY (comunidade_id, user_id)
+    );
+  `);
+  // Comunidades oficiais iniciais (vazias, membros reais contados) — só se tabela vazia e jonqls existir
+  try {
+    const total = (instance.prepare("SELECT COUNT(*) AS t FROM comunidades").get() as any).t;
+    const dono = instance.prepare("SELECT id FROM users WHERE lower(username)='jonqls'").get() as any;
+    if (!total && dono) {
+      const ins = instance.prepare("INSERT INTO comunidades (id, nome, descricao, cidade, dono_id, oficial) VALUES (?, ?, ?, ?, ?, 1)");
+      const mem = instance.prepare("INSERT OR IGNORE INTO comunidade_membros (comunidade_id, user_id, papel) VALUES (?, ?, 'dono')");
+      for (const [nome, desc, cid] of [
+        ["Souto Soares Alerta", "Alertas e problemas da cidade, direto de quem mora aqui.", "Souto Soares"],
+        ["Robótica nas Escolas", "Robótica, programação e tecnologia pra estudantes e professores.", null],
+        ["Clima da Bahia", "Clima, calor, chuva e desastres naturais na Bahia.", "Bahia"],
+      ] as const) {
+        const id = "oficial-" + nome.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
+        ins.run(id, nome, desc, cid, dono.id); mem.run(id, dono.id);
+      }
+    }
+  } catch {}
+  instance.exec(`
+    CREATE TABLE IF NOT EXISTS orgaos_cidade (
+      cidade TEXT NOT NULL, uf TEXT, orgao TEXT NOT NULL, email TEXT, site TEXT, fonte TEXT,
+      PRIMARY KEY (cidade, orgao)
+    );
+    CREATE TABLE IF NOT EXISTS encaminhamentos (
+      id TEXT PRIMARY KEY, publicacao_id TEXT NOT NULL, user_id TEXT NOT NULL,
+      orgao TEXT NOT NULL, cidade TEXT, created_at DATETIME DEFAULT (datetime('now')),
+      UNIQUE(publicacao_id, user_id, orgao)
+    );
+  `);
+  try {
+    const ins = instance.prepare("INSERT OR IGNORE INTO orgaos_cidade (cidade, uf, orgao, email, site, fonte) VALUES (?, 'BA', ?, ?, ?, ?)");
+    ins.run("Souto Soares", "secretaria", "gabinete@soutosoares.ba.gov.br", "https://www.soutosoares.ba.gov.br", "Diário Oficial do Município (soutosoares.ba.gov.br) — email do gabinete da Prefeitura; email direto da Secretaria de Infraestrutura não publicado");
+    ins.run("Souto Soares", "camara", "camarasoutosoares@hotmail.com", "https://www.cmsoutosoares.ba.gov.br", "Timbre oficial da Câmara Municipal no Diário Oficial (cmsoutosoares.ba.gov.br)");
+  } catch {}
   setInterval(() => { try { salvarNoTurso(() => instance.serialize()); } catch {} }, 20000); (globalThis as any).__ruaSalvar = () => { try { salvarNoTurso(() => instance.serialize()); } catch {} };
   setTimeout(() => { try { salvarNoTurso(() => instance.serialize()); } catch {} }, 15000);
   log("🚀 RUA Sistema: Online e Protegido. (Self-Healing DB ativo)", "db");

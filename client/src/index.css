@@ -1203,3 +1203,82 @@ body.tema-claro .fd-card, body.tema-claro section, body.tema-claro article { bac
 body.tema-claro h1, body.tema-claro h2, body.tema-claro h3, body.tema-claro p, body.tema-claro span, body.tema-claro b { color:#1c1e21 !important; }
 body.tema-claro input, body.tema-claro textarea, body.tema-claro select { background:#fff !important; color:#1c1e21 !important; border-color:#ccd0d5 !important; }
 body.tema-claro .emergencia-rapida a { background:#fff; color:#1c1e21; }
+
+/* Comunidades — estilo prévia aprovada: navy, ciano LED, corte diagonal, laranja */
+.com-wrap{max-width:640px;margin:0 auto;padding:20px 14px 120px;display:grid;gap:14px;color:#e2f4ff}
+.com-head{display:flex;align-items:center;gap:10px}
+.com-head h1{color:var(--rua-ciano);text-shadow:0 0 18px rgba(34,211,238,.65);margin:0}
+.com-voltar{background:none;border:0;color:#67e8f9;min-width:44px;min-height:44px}
+.com-criar{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border:0;color:#041226;font-weight:900;font-size:17px;text-transform:uppercase;letter-spacing:.05em;background:linear-gradient(90deg,#22d3ee,#67e8f9);box-shadow:0 0 24px rgba(34,211,238,.55);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.com-criar:disabled{opacity:.5}
+.com-card{display:flex;gap:12px;align-items:center;padding:16px;background:linear-gradient(160deg,rgba(14,42,66,.95),rgba(4,18,38,.97));border:1px solid rgba(34,211,238,.55);box-shadow:0 0 18px rgba(34,211,238,.18),inset 0 0 0 1px rgba(103,232,249,.08);clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+.com-icone{flex:0 0 52px;height:52px;display:grid;place-items:center;color:#22d3ee;border:1px solid rgba(34,211,238,.6);border-radius:50%;box-shadow:0 0 16px rgba(34,211,238,.4)}
+.com-icone svg{width:28px;height:28px}
+.com-info{flex:1;min-width:0}.com-info h2{margin:0;font-size:20px;color:#f0fbff}
+.com-info p{margin:2px 0;color:#a5c8dd;font-size:14px}
+.com-info small{color:#67e8f9;font-family:'Share Tech Mono',monospace;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.com-info small svg{width:14px;height:14px}
+.com-oficial{width:17px;height:17px;color:#f97316;vertical-align:-2px}
+.com-acoes{display:grid;gap:8px}
+.com-entrar,.com-abrir,.com-sair{min-height:44px;padding:0 18px;font-weight:900;text-transform:uppercase;border:0;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+.com-entrar{background:linear-gradient(90deg,#f97316,#fb923c);color:#1a0d02;box-shadow:0 0 16px rgba(249,115,22,.5)}
+.com-abrir{background:rgba(34,211,238,.14);color:#67e8f9;border:1px solid rgba(34,211,238,.5)}
+.com-sair{background:transparent;color:#94a3b8;border:1px solid rgba(148,163,184,.4)}
+.com-form{display:grid;gap:10px;padding:16px;background:rgba(4,18,38,.9);border:1px solid rgba(34,211,238,.4);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.com-form input,.com-form textarea{padding:14px;background:#041226;color:#e2f4ff;border:1px solid rgba(103,232,249,.35);border-radius:10px;font:inherit}
+.com-post{position:relative;padding:16px;background:#0b2239;border:1px solid rgba(34,211,238,.35);border-left:3px solid var(--rua-ciano);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.com-post img{max-width:100%;border-radius:12px}
+.com-remover{position:absolute;top:8px;right:8px;background:none;border:0;color:#f87171;min-width:40px;min-height:40px}
+.com-erro{color:#fca5a5}.com-vazio{color:#a5c8dd}
+body.tema-claro .com-wrap{color:#1c1e21}body.tema-claro .com-card,body.tema-claro .com-post{background:#fff}
+body.tema-claro .com-info h2{color:#1c1e21}
+
+/* ── Identidade global da prévia aprovada (Comunidades) aplicada ao app inteiro ── */
+:root{--rua-navy:#030d1f;--rua-navy2:#0b2239;--rua-ciano:#22d3ee;--rua-ciano-claro:#67e8f9;--rua-alerta:#f97316;--rua-led:rgba(34,211,238,.55)}
+body{background:
+  radial-gradient(110% 60% at 50% -10%,rgba(34,211,238,.18),transparent 55%),
+  radial-gradient(80% 50% at 95% 110%,rgba(249,115,22,.08),transparent 55%),
+  linear-gradient(rgba(34,211,238,.045) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(34,211,238,.045) 1px,transparent 1px),
+  var(--rua-navy)!important;background-size:auto,auto,44px 44px,44px 44px,auto!important}
+h1,h2,h3{font-family:Rajdhani,sans-serif!important;text-transform:uppercase;letter-spacing:.05em}
+h1{color:var(--rua-ciano-claro);text-shadow:0 0 16px rgba(34,211,238,.45)}
+/* Cards sólidos (sem transparência feia) com corte diagonal + borda LED */
+.fd-card,.planet-picos,.planet-desastres,.bp-lista,.bp-mensagens,.bp-criar{
+  background:linear-gradient(160deg,#0d2a47,#071a30)!important;
+  border:1px solid var(--rua-led)!important;border-left:3px solid var(--rua-ciano)!important;
+  box-shadow:0 0 18px rgba(34,211,238,.14),inset 0 1px 0 rgba(103,232,249,.08)!important;
+  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+/* Botões primários ciano brilhante; destaques/alerta laranja */
+.fd-ordenacao button.on{background:linear-gradient(90deg,#0891b2,#22d3ee)!important;color:#041226!important;font-weight:900;box-shadow:0 0 16px rgba(34,211,238,.5)}
+.emergencia-rapida a{border-color:var(--rua-led)!important;background:linear-gradient(135deg,#0d2a47,#041226)!important}
+.emergencia-rapida a b{color:var(--rua-alerta)!important;text-shadow:0 0 10px rgba(249,115,22,.6)}
+/* Nav inferior escura, item ativo ciano LED */
+.bn,.bottom-nav,nav[class*="bottom"]{background:rgba(3,13,31,.96)!important;border-top:1px solid var(--rua-led)!important;box-shadow:0 -6px 24px rgba(34,211,238,.15)}
+.bn-item{color:#7ea6bd}.bn-item.ativo{color:var(--rua-ciano-claro)!important;text-shadow:0 0 10px rgba(34,211,238,.7)}
+.bn-item.ativo svg{color:var(--rua-ciano)!important;filter:drop-shadow(0 0 6px rgba(34,211,238,.8))}
+.bn-criar{background:linear-gradient(135deg,#f97316,#fb923c)!important;color:#1a0d02!important;box-shadow:0 0 20px rgba(249,115,22,.55)!important}
+/* Inputs navy LED */
+input,textarea,select{background:#041226;color:#e2f4ff;border:1px solid rgba(103,232,249,.35)}
+input:focus,textarea:focus,select:focus{outline:2px solid rgba(34,211,238,.6);outline-offset:1px}
+/* Globo: nítido, pouco transparente (não mexer no canvas/touch) */
+.planet-stage{border:1px solid var(--rua-led)!important;box-shadow:0 0 0 1px rgba(34,211,238,.1),0 24px 60px rgba(0,0,0,.5),0 0 42px rgba(34,211,238,.2)!important}
+/* Tema claro continua claro e legível */
+body.tema-claro{background:#f0f2f5!important;color:#1c1e21!important}
+body.tema-claro h1{color:#075985;text-shadow:none}
+body.tema-claro .fd-card,body.tema-claro .planet-picos,body.tema-claro .planet-desastres,body.tema-claro .bp-lista,body.tema-claro .bp-mensagens{background:#ffffff!important;border-color:#dddfe2!important;box-shadow:0 1px 2px rgba(0,0,0,.12)!important}
+body.tema-claro input,body.tema-claro textarea,body.tema-claro select{background:#fff;color:#1c1e21;border-color:#ccd0d5}
+body.tema-claro .bn{background:#ffffff!important;border-top-color:#dddfe2!important;box-shadow:0 -2px 10px rgba(0,0,0,.08)}
+body.tema-claro .bn-item{color:#65676b}body.tema-claro .bn-item.ativo{color:#0891b2!important;text-shadow:none}
+.fd-rail{align-items:center}.fd-rail button,.fd-rail a{height:44px;align-self:center}
+.com-info small{flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+
+.fd-encaminhar{display:inline-grid;gap:6px}
+.fd-encaminhar-box{display:grid;gap:6px;padding:10px;border:1px solid rgba(249,115,22,.55);background:rgba(249,115,22,.08);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+.fd-encaminhar-box button{min-height:44px;font-weight:800;color:#fdba74;background:rgba(4,18,38,.9);border:1px solid rgba(249,115,22,.5);text-align:left;padding:8px 12px}
+.fd-encaminhar-box small{color:#a5c8dd}
+*{box-sizing:border-box}
+html,body{overflow-x:hidden;max-width:100vw}
+.com-wrap{width:100%}
+.com-card{flex-wrap:wrap}.com-info{flex:1 1 160px}.com-acoes{flex-direction:row;display:flex}
+.com-info small{white-space:normal}

@@ -13,6 +13,7 @@ import Guincho from "@/pages/Guincho";
 import Feed from "@/pages/Feed";
 import Perfil from "@/pages/Perfil";
 import BatePapo from "@/pages/BatePapo";
+import Comunidades from "@/pages/Comunidades";
 import Composer from "@/components/Composer";
 import JarvisAssistant from "@/components/JarvisAssistant";
 import ReportarBug from "@/pages/ReportarBug";
@@ -38,6 +39,8 @@ function Router() {
       <Route path="/feed" component={Feed} />
       <Route path="/perfil" component={Perfil} />
       <Route path="/batepapo" component={BatePapo} />
+      <Route path="/comunidades" component={Comunidades} />
+      <Route path="/comunidades/:id" component={Comunidades} />
       <Route path="/reportar-bug" component={ReportarBug} />
       <Route path="/risco-guerras" component={RiscoGuerras} />
       <Route path="/configuracoes" component={Configuracoes} />
