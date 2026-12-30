@@ -149,8 +149,10 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#050d13");
       viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#0b2a3d");
       viewer.scene.globe.enableLighting = false; // basemap visível em qualquer horário (lighting apagava o lado noturno)
-      if (viewer.scene.skyAtmosphere) viewer.scene.skyAtmosphere.show = false;
-      viewer.scene.globe.showGroundAtmosphere = false;
+      // Atmosfera/brilho ciano estilo prévia (sem overlay 2D, sincronizado à câmera)
+      if (viewer.scene.skyAtmosphere) { viewer.scene.skyAtmosphere.show = true; viewer.scene.skyAtmosphere.hueShift = -0.02; viewer.scene.skyAtmosphere.saturationShift = 0.25; viewer.scene.skyAtmosphere.brightnessShift = 0.12; }
+      viewer.scene.globe.showGroundAtmosphere = true;
+      viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#030d1f");
       viewer.scene.fog.enabled = false;
       viewer.scene.globe.maximumScreenSpaceError = 1.5;
       viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
@@ -168,8 +170,16 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       ).then((provider) => {
         if (!cancelled && viewer && !viewer.isDestroyed()) {
           const base = viewer.imageryLayers.addImageryProvider(provider);
-          base.brightness = 1.45;
-          base.contrast = 1.1;
+          base.brightness = 1.25; base.contrast = 1.18; base.saturation = 1.35; base.gamma = 1.05;
+          // Terra realista (Esri World Imagery, tiles públicos) por cima da base local;
+          // se falhar/sem internet, NaturalEarthII continua visível.
+          try {
+            const satelite = viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+              url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+              credit: "Esri, Maxar, Earthstar Geographics", maximumLevel: 17,
+            }));
+            satelite.brightness = 1.12; satelite.contrast = 1.12; satelite.saturation = 1.3;
+          } catch {}
         }
       }).catch(() => undefined);
       // Sem camada OSM: tiles brancos cortavam o globo e dessincronizavam a leitura. NaturalEarthII local é a base.
@@ -290,7 +300,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
           id: `weather:${index}`,
           rectangle: {
             coordinates: Cesium.Rectangle.fromDegrees(point.longitude - 7.5, Math.max(-85, point.latitude - 7.5), point.longitude + 7.5, Math.min(85, point.latitude + 7.5)),
-            material: cor.withAlpha(0.62),
+            material: cor.withAlpha(0.55), outline: true, outlineColor: cor.withAlpha(0.9),
             height: 6_000,
           },
         });

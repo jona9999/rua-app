@@ -4,10 +4,17 @@ export interface EnsoState {
   period: string;
   anomalyC: number;
   phase: EnsoPhase;
+  intensidade: string;
+  cicloDesde: string;
+  transicao: string | null;
+  historico: { period: string; anomalyC: number; phase: EnsoPhase }[];
   source: "NOAA Climate Prediction Center";
   sourceUrl: string;
   updatedAt: string;
 }
+const faseDe = (a: number): EnsoPhase => a >= 0.5 ? "el_nino_signal" : a <= -0.5 ? "la_nina_signal" : "neutral";
+const rotulo = (f: EnsoPhase) => f === "el_nino_signal" ? "El Niño" : f === "la_nina_signal" ? "La Niña" : "Neutro";
+const intensidadeDe = (a: number) => { const v = Math.abs(a); return v >= 2 ? "muito forte" : v >= 1.5 ? "forte" : v >= 1 ? "moderado" : v >= 0.5 ? "fraco" : "neutro"; };
 
 const ONI_URL = "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt";
 const CACHE_MS = 6 * 60 * 60 * 1000;
@@ -26,10 +33,24 @@ export async function fetchEnsoState(): Promise<EnsoState> {
   if (!latest) throw new Error("Índice ONI indisponível");
 
   const anomalyC = Number(latest[3]);
+  const phase = faseDe(anomalyC);
+  // Troca automática SOMENTE quando o índice oficial cruza o limiar (±0,5°C) — nunca por previsão
+  const historico = rows.slice(-12).map((r) => ({ period: `${r[0]} ${r[1]}`, anomalyC: Number(r[3]), phase: faseDe(Number(r[3])) }));
+  let inicio = historico.length - 1;
+  while (inicio > 0 && historico[inicio - 1].phase === phase) inicio--;
+  const cicloDesde = historico[inicio]?.period ?? `${latest[0]} ${latest[1]}`;
+  const anterior = inicio > 0 ? historico[inicio - 1] : null;
+  const transicao = anterior
+    ? `${rotulo(anterior.phase)} encerrou (último período ${anterior.period}, ONI ${anterior.anomalyC.toFixed(2)}°C) e o ciclo ${rotulo(phase)} começou em ${cicloDesde}, segundo o índice oficial ONI da NOAA CPC.`
+    : null;
   const state: EnsoState = {
     period: `${latest[0]} ${latest[1]}`,
     anomalyC,
-    phase: anomalyC >= 0.5 ? "el_nino_signal" : anomalyC <= -0.5 ? "la_nina_signal" : "neutral",
+    phase,
+    intensidade: intensidadeDe(anomalyC),
+    cicloDesde,
+    transicao,
+    historico,
     source: "NOAA Climate Prediction Center",
     sourceUrl: ONI_URL,
     updatedAt: new Date().toISOString(),

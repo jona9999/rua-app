@@ -109,7 +109,7 @@ interface Props {
   grid?: GlobalWeatherGrid;
   hazards?: GlobalHazards;
   vulnerabilities?: GlobalVulnerabilityData;
-  enso?: { period: string; anomalyC: number; phase: "el_nino_signal" | "la_nina_signal" | "neutral"; source?: string };
+  enso?: { period: string; anomalyC: number; phase: "el_nino_signal" | "la_nina_signal" | "neutral"; source?: string; intensidade?: string; cicloDesde?: string; transicao?: string | null; historico?: { period: string; anomalyC: number }[] };
   focusedWeather?: WeatherData;
   climateOutlook?: ClimateOutlook;
   climateOutlookLoading?: boolean;
@@ -636,6 +636,15 @@ export default function PlanetGlobe({ posts, grid, hazards, vulnerabilities, ens
           {pertoClicado?.desastre ? <p><b>Desastre próximo:</b> {pertoClicado.desastre.name} — {pertoClicado.desastre.severityText ?? pertoClicado.desastre.description} ({pertoClicado.desastre.source}).</p> : <p><b>Desastres:</b> nenhum evento oficial próximo deste local agora.</p>}
           {pertoClicado?.infra ? <p><b>Infraestrutura:</b> {pertoClicado.infra.title} — {(pertoClicado.infra as { description?: string }).description ?? "denúncia registrada na R.U.A."}</p> : <p><b>Infraestrutura:</b> nenhuma denúncia da R.U.A. perto daqui ainda. Toque no + pra registrar.</p>}
         </aside>
+      )}
+      
+      {ensoEnabled && enso && (
+        <section className="enso-painel" aria-live="polite" data-testid="enso-painel">
+          <b>{enso.phase === "el_nino_signal" ? "🌊 El Niño" : enso.phase === "la_nina_signal" ? "🌊 La Niña" : "🌊 Pacífico neutro"}{enso.intensidade && enso.phase !== "neutral" ? ` ${enso.intensidade}` : ""}</b>
+          <span>Índice ONI (Niño 3.4): {enso.anomalyC >= 0 ? "+" : ""}{enso.anomalyC.toFixed(2)}°C · período {enso.period} · ciclo atual desde {enso.cicloDesde ?? enso.period}</span>
+          {enso.transicao && <span>🔁 {enso.transicao}</span>}
+          <small>Fonte oficial: NOAA Climate Prediction Center (ONI/ERSST), atualização mensal — não é tempo real. A troca de ciclo só acontece quando o índice oficial cruza ±0,5°C, nunca por previsão. Região destacada no globo: Pacífico equatorial (170°W–120°W).</small>
+        </section>
       )}
       <details className="planet-legend-wrap"><summary>Legenda e fontes</summary><div className="planet-legend">
         <span><i className="heat" /> Calor aparente GFS</span>
