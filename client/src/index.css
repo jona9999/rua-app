@@ -1566,3 +1566,8 @@ body.tema-claro .agro-janela{color:#14532d!important}body.tema-claro .agro-epoca
 .nasa-reticula .br { bottom: 8px; right: 8px; border-bottom-width: 1px; border-right-width: 1px; }
 .planet-touch-hint { top: auto !important; bottom: 52px; }
 @media (max-width: 760px) { .nasa-grade { grid-template-columns: repeat(4, auto); gap: 4px 8px; } .nasa-grade b { font-size: 10px; } .nasa-telemetria { padding: 7px 8px; } }
+.planet-stage > .nasa-telemetria { width: auto !important; height: auto !important; }
+.planet-stage > .nasa-reticula { width: auto !important; height: auto !important; position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.nasa-missao { white-space: nowrap; font-size: 9px; }
+@media (max-width: 760px) { .planet-touch-hint { display: none !important; } .nasa-telemetria { max-width: 78%; } }
+.nasa-telemetria { transform: scale(.82); transform-origin: top left; }

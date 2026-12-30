@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/CesiumGlobeCanvas.tsx
+ * O que é: Motor do globo Cesium: satélite, gradiente de temperatura, marcadores desastre/guerra/infra.
+ * ⛔ NÃO voltar pra overlay 2D (dessincroniza o toque) nem baixar resolução (borra).
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type * as Cesium from "cesium";
 import type { Post } from "@shared/schema";
@@ -198,13 +205,47 @@ function texturaTemperatura(pontos: PontoFino[]): HTMLCanvasElement | null {
       const idx = (y * W + x) * 4;
       img.data[idx] = r; img.data[idx + 1] = g; img.data[idx + 2] = b;
       // Bem visível, mais forte nos extremos, continentes ainda legíveis
-      img.data[idx + 3] = Math.round(255 * Math.min(0.76, 0.55 + Math.abs(t - 14) / 140));
+      img.data[idx + 3] = Math.round(255 * Math.min(0.62, 0.42 + Math.abs(t - 14) / 160)); // clean: satélite legível, mancha visível
     }
   }
   ctx.putImageData(img, 0, 0);
   texturaCache.clear();
   texturaCache.set(chave, canvas);
   return canvas;
+}
+
+
+// Hierarquia de texto por zoom (Jon 30/12): longe só continentes, médio países, perto cidades.
+// Coordenadas reais aproximadas do centro/capital; distanceDisplayCondition controla a faixa.
+const CONTINENTES = [
+  { nome: "AMÉRICA DO SUL", lat: -14, lng: -58 }, { nome: "AMÉRICA DO NORTE", lat: 42, lng: -102 },
+  { nome: "ÁFRICA", lat: 6, lng: 19 }, { nome: "EUROPA", lat: 50, lng: 16 },
+  { nome: "ÁSIA", lat: 44, lng: 88 }, { nome: "OCEANIA", lat: -25, lng: 134 },
+  { nome: "ANTÁRTIDA", lat: -82, lng: 20 },
+];
+const PAISES = [
+  ["Brasil",-10,-53],["Argentina",-35,-65],["Chile",-32,-71],["Peru",-9,-75],["Colômbia",4,-73],["Venezuela",7,-66],["México",23,-102],["Estados Unidos",39,-98],["Canadá",56,-106],["Cuba",21.5,-78.5],
+  ["Reino Unido",54,-2],["França",47,2],["Espanha",40,-4],["Portugal",39.5,-8],["Alemanha",51,10],["Itália",42.8,12.8],["Ucrânia",49,32],["Rússia",60,90],["Turquia",39,35],
+  ["Egito",27,30],["Nigéria",9.5,8],["Etiópia",9.5,39.5],["Quênia",0.5,37.5],["Angola",-12.5,17.5],["África do Sul",-29,25],["Arábia Saudita",24,45],["Irã",32,53],["Iraque",33,44],
+  ["Índia",21,78],["Paquistão",30,70],["China",34,104],["Japão",37,138],["Coreia do Sul",36.5,128],["Indonésia",-2.5,118],["Austrália",-25,134],["Nova Zelândia",-42,173],
+] as const;
+const CIDADES = [
+  ["Souto Soares",-12.09,-41.64],["Salvador",-12.97,-38.5],["São Paulo",-23.55,-46.63],["Rio de Janeiro",-22.91,-43.17],["Brasília",-15.79,-47.88],["Belo Horizonte",-19.92,-43.94],["Recife",-8.05,-34.9],["Fortaleza",-3.73,-38.52],["Manaus",-3.12,-60.02],["Belém",-1.46,-48.49],["Porto Alegre",-30.03,-51.23],["Curitiba",-25.43,-49.27],
+  ["Buenos Aires",-34.6,-58.38],["Santiago",-33.45,-70.67],["Lima",-12.05,-77.04],["Bogotá",4.71,-74.07],["Cidade do México",19.43,-99.13],["Nova York",40.71,-74.01],["Los Angeles",34.05,-118.24],["Toronto",43.65,-79.38],["Havana",23.11,-82.37],
+  ["Lisboa",38.72,-9.14],["Madri",40.42,-3.7],["Paris",48.85,2.35],["Londres",51.51,-0.13],["Berlim",52.52,13.4],["Roma",41.9,12.5],["Kiev",50.45,30.52],["Moscou",55.76,37.62],
+  ["Cairo",30.04,31.24],["Lagos",6.52,3.37],["Nairóbi",-1.29,36.82],["Joanesburgo",-26.2,28.05],["Dubai",25.2,55.27],["Teerã",35.69,51.42],["Nova Déli",28.61,77.21],["Pequim",39.9,116.4],["Xangai",31.23,121.47],["Tóquio",35.68,139.69],["Seul",37.57,126.98],["Jacarta",-6.21,106.85],["Sydney",-33.87,151.21],
+] as const;
+
+
+// Hierarquia exata por altura da câmera: longe continentes, médio países, perto cidades.
+function aplicarNivelTexto(viewer: Cesium.Viewer) {
+  const h = viewer.camera.positionCartographic.height;
+  viewer.entities.values.forEach((e) => {
+    if (e.id.startsWith("continente:")) e.show = h > 17_000_000;
+    else if (e.id.startsWith("pais:")) e.show = h > 11_000_000 && h <= 17_000_000;
+    else if (e.id.startsWith("cidade:")) e.show = h <= 11_000_000;
+    else if (e.id === "manchas-temperatura") e.show = h > 8_500_000; // zoom de rua: satélite limpo
+  });
 }
 
 const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGlobeCanvas(props, ref) {
@@ -269,7 +310,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#0b2a3d");
       viewer.scene.globe.enableLighting = false; // basemap visível em qualquer horário (lighting apagava o lado noturno)
       // Atmosfera/brilho ciano estilo prévia (sem overlay 2D, sincronizado à câmera)
-      if (viewer.scene.skyAtmosphere) { viewer.scene.skyAtmosphere.show = true; viewer.scene.skyAtmosphere.hueShift = -0.02; viewer.scene.skyAtmosphere.saturationShift = 0.25; viewer.scene.skyAtmosphere.brightnessShift = 0.12; }
+      if (viewer.scene.skyAtmosphere) { viewer.scene.skyAtmosphere.show = true; viewer.scene.skyAtmosphere.hueShift = -0.02; viewer.scene.skyAtmosphere.saturationShift = 0.12; viewer.scene.skyAtmosphere.brightnessShift = 0.06; }
       viewer.scene.globe.showGroundAtmosphere = true;
       viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#030d1f");
       viewer.scene.fog.enabled = false;
@@ -297,7 +338,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
               url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
               credit: "Esri, Maxar, Earthstar Geographics", maximumLevel: 17,
             }));
-            satelite.brightness = 1.12; satelite.contrast = 1.12; satelite.saturation = 1.3;
+            satelite.brightness = 1.06; satelite.contrast = 1.08; satelite.saturation = 1.18; // realista, sem cor estourada
           } catch {}
         }
       }).catch(() => undefined);
@@ -319,14 +360,16 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       cameraController.enableCollisionDetection = true;
       cameraController.minimumZoomDistance = 180_000;
       cameraController.maximumZoomDistance = 28_000_000;
-      cameraController.inertiaSpin = 0.95;
-      cameraController.inertiaTranslate = 0.9;
-      cameraController.inertiaZoom = 0.9;
-      cameraController.zoomFactor = 3;
+      cameraController.inertiaSpin = 0.82; // iPhone: giro para onde o dedo para, sem escorregar
+      cameraController.inertiaTranslate = 0.8;
+      cameraController.inertiaZoom = 0.78; // pinch suave sem disparar
+      cameraController.zoomFactor = 2;
       cameraController.rotateEventTypes = [Cesium.CameraEventType.LEFT_DRAG];
       cameraController.tiltEventTypes = [Cesium.CameraEventType.PINCH, Cesium.CameraEventType.RIGHT_DRAG, { eventType: Cesium.CameraEventType.LEFT_DRAG, modifier: Cesium.KeyboardEventModifier.CTRL }];
       cameraController.translateEventTypes = [Cesium.CameraEventType.LEFT_DRAG];
-      viewer.canvas.style.touchAction = "none";
+      viewer.canvas.style.touchAction = "none"; // Safari iOS: gesto fica no globo, página não rola junto
+      viewer.canvas.style.overscrollBehavior = "contain";
+      (viewer.canvas.style as CSSStyleDeclaration & { webkitTapHighlightColor?: string }).webkitTapHighlightColor = "transparent";
       cameraController.zoomEventTypes = [
         Cesium.CameraEventType.WHEEL,
         Cesium.CameraEventType.PINCH,
@@ -349,8 +392,12 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       }
 
       clickHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+      let toqueInicio: { x: number; y: number; t: number } | null = null;
+      clickHandler.setInputAction((m: Cesium.ScreenSpaceEventHandler.PositionedEvent) => { toqueInicio = { x: m.position.x, y: m.position.y, t: Date.now() }; }, Cesium.ScreenSpaceEventType.LEFT_DOWN);
       clickHandler.setInputAction((movement: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
         if (!viewer) return;
+        // Tap de verdade (iPhone): arrastou >12px ou segurou >500ms = giro, não clique
+        if (toqueInicio && (Math.hypot(movement.position.x - toqueInicio.x, movement.position.y - toqueInicio.y) > 12 || Date.now() - toqueInicio.t > 500)) return;
         const picked = viewer.scene.pick(movement.position);
         const entity = picked?.id instanceof Cesium.Entity ? picked.id : undefined;
         const entityId = entity?.id ?? "";
@@ -389,6 +436,8 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
           altitude: Math.max(0.06, viewer.camera.positionCartographic.height / EARTH_RADIUS_METERS - 1),
         });
       });
+      viewer.camera.changedEventPercentage = 0.02;
+      viewer.camera.changed.addEventListener(() => { if (viewer && !viewer.isDestroyed()) aplicarNivelTexto(viewer); });
       setCesiumReady(true);
     }).catch((error: unknown) => {
       console.error("Falha ao inicializar Cesium:", error);
@@ -410,6 +459,20 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     const Cesium = cesiumRef.current;
     if (!viewer || !Cesium || viewer.isDestroyed()) return;
     viewer.entities.removeAll();
+    // Texto hierárquico clean por zoom
+    CONTINENTES.forEach((c) => viewer.entities.add({ id: `continente:${c.nome}`,
+      position: Cesium.Cartesian3.fromDegrees(c.lng, c.lat, 40_000),
+      label: { text: c.nome, font: "600 15px Rajdhani, Inter, sans-serif", fillColor: Cesium.Color.WHITE.withAlpha(0.92), outlineColor: Cesium.Color.BLACK.withAlpha(0.85), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, eyeOffset: new Cesium.Cartesian3(0, 0, -600_000) },
+    }));
+    PAISES.forEach(([nome, lat, lng]) => viewer.entities.add({ id: `pais:${nome}`,
+      position: Cesium.Cartesian3.fromDegrees(lng, lat, 35_000),
+      label: { text: nome, font: "600 13px Rajdhani, Inter, sans-serif", fillColor: Cesium.Color.WHITE.withAlpha(0.95), outlineColor: Cesium.Color.BLACK.withAlpha(0.85), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, eyeOffset: new Cesium.Cartesian3(0, 0, -600_000) },
+    }));
+    CIDADES.forEach(([nome, lat, lng]) => viewer.entities.add({ id: `cidade:${nome}`,
+      position: Cesium.Cartesian3.fromDegrees(lng, lat, 25_000),
+      point: { pixelSize: nome === "Souto Soares" ? 7 : 5, color: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#0891b2"), outlineWidth: 2 },
+      label: { text: nome, font: nome === "Souto Soares" ? "bold 13px Rajdhani, Inter, sans-serif" : "600 12px Rajdhani, Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK.withAlpha(0.9), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, eyeOffset: new Cesium.Cartesian3(0, 0, -400_000), pixelOffset: new Cesium.Cartesian2(0, -14) },
+    }));
 
     if (props.weatherLayer === "heat" || props.weatherLayer === "cold") {
       // Manchas suaves/orgânicas: textura interpolada da grade fina 10°
@@ -439,7 +502,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
         viewer.entities.add({
           position: Cesium.Cartesian3.fromDegrees(pt.longitude, pt.latitude, 30_000),
           point: { pixelSize: 11, color: Cesium.Color.WHITE, outlineColor: new Cesium.Color(r / 255, g / 255, b / 255, 1), outlineWidth: 3 },
-          label: { text: `${pt.temperatureC.toFixed(1)}°C`, font: "bold 13px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -19), disableDepthTestDistance: Number.POSITIVE_INFINITY },
+          label: { text: `${pt.temperatureC.toFixed(1)}°C`, font: "bold 12px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -18), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 9_500_000) },
         });
       });
     } else {
@@ -460,12 +523,12 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
         id: `report:${post.id}`,
         name: post.title,
         position: Cesium.Cartesian3.fromDegrees(post.lng, post.lat, 7_000),
-        point: { pixelSize: 9, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 },
+        point: { pixelSize: 9, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }, label: { text: `🔧 ${post.title.slice(0, 28)}`, font: "600 11px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -16), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 1_200_000) },
       });
     });
 
-    [...props.windArcs].sort((a, b) => b.speed - a.speed).slice(0, 5).forEach((arc) => {
-      viewer.entities.add({ position: Cesium.Cartesian3.fromDegrees(arc.startLng, arc.startLat, 26_000), label: { text: `💨 ${arc.speed.toFixed(0)} km/h`, font: "bold 10px Inter, sans-serif", fillColor: Cesium.Color.fromCssColorString("#a5f3fc"), outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, disableDepthTestDistance: Number.POSITIVE_INFINITY } });
+    [...props.windArcs].sort((a, b) => b.speed - a.speed).slice(0, 3).forEach((arc) => {
+      viewer.entities.add({ position: Cesium.Cartesian3.fromDegrees(arc.startLng, arc.startLat, 26_000), label: { text: `💨 ${arc.speed.toFixed(0)} km/h`, font: "bold 10px Inter, sans-serif", fillColor: Cesium.Color.fromCssColorString("#a5f3fc"), outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 6_000_000) } });
     });
     props.windArcs.forEach((arc) => {
       const color = arc.speed >= 55 ? Cesium.Color.fromCssColorString("#edae68") : Cesium.Color.fromCssColorString("#63d4e5");
@@ -523,8 +586,8 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
           id: `hazard:${event.id}`,
           name: `${event.name} · ${event.source}`,
           position: Cesium.Cartesian3.fromDegrees(event.longitude, event.latitude, 18_000),
-          point: { pixelSize: event.kind === "cyclone" ? 16 : 13, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
-          label: { text: `${{ cyclone: "🌀", earthquake: "🌍", tsunami: "🌊", flood: "🌧️", wildfire: "🔥", drought: "☀️", volcano: "🌋" }[event.kind]}`, font: "13px Inter, sans-serif", pixelOffset: new Cesium.Cartesian2(0, -16), disableDepthTestDistance: Number.POSITIVE_INFINITY },
+          point: { pixelSize: event.kind === "cyclone" ? 14 : 11, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
+          label: { text: `${{ cyclone: "🌀", earthquake: "🌍", tsunami: "🌊", flood: "🌧️", wildfire: "🔥", drought: "☀️", volcano: "🌋" }[event.kind]}`, font: "13px Inter, sans-serif", pixelOffset: new Cesium.Cartesian2(0, -16), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 14_000_000) },
         });
       });
     }
@@ -538,9 +601,9 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     zonasGuerra.forEach((z) => viewer.entities.add({
       id: `guerra:${z.nome}`, name: z.nome,
       position: Cesium.Cartesian3.fromDegrees(z.lng, z.lat, 30_000),
-      point: { pixelSize: 22, disableDepthTestDistance: Number.POSITIVE_INFINITY, color: Cesium.Color.fromCssColorString("#dc2626"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
-      label: { text: `⚔ ${z.nome.split(" ·")[0]}`, font: "bold 13px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#7f1d1d"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -22), disableDepthTestDistance: Number.POSITIVE_INFINITY },
-      ellipse: { semiMajorAxis: 650_000, semiMinorAxis: 650_000, height: 25_000, material: Cesium.Color.fromCssColorString("#dc2626").withAlpha(0.28), outline: true, outlineColor: Cesium.Color.fromCssColorString("#f87171") },
+      point: { pixelSize: 15, color: Cesium.Color.fromCssColorString("#dc2626"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
+      label: { text: `⚔ ${z.nome.split(" ·")[0]}`, font: "bold 12px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#7f1d1d"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -20), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 12_000_000) },
+      ellipse: { semiMajorAxis: 650_000, semiMinorAxis: 650_000, height: 25_000, material: Cesium.Color.fromCssColorString("#dc2626").withAlpha(0.16), outline: true, outlineColor: Cesium.Color.fromCssColorString("#f87171") },
     }));
     const brics = [
       { nome: "BRICS · Brasil", lat: -15.8, lng: -47.9 }, { nome: "BRICS · Rússia", lat: 55.8, lng: 37.6 },
@@ -550,8 +613,8 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     brics.forEach((z) => viewer.entities.add({
       id: `brics:${z.nome}`, name: z.nome,
       position: Cesium.Cartesian3.fromDegrees(z.lng, z.lat, 30_000),
-      point: { pixelSize: 16, disableDepthTestDistance: Number.POSITIVE_INFINITY, color: Cesium.Color.fromCssColorString("#fbbf24"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
-      label: { text: z.nome, font: "bold 12px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#78350f"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -20), disableDepthTestDistance: Number.POSITIVE_INFINITY },
+      point: { pixelSize: 10, color: Cesium.Color.fromCssColorString("#fbbf24"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
+      label: { text: z.nome, font: "bold 11px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#78350f"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -18), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 8_500_000) },
     }));
     if (props.vulnerabilityLayer) {
       props.vulnerabilityCountries.forEach((country) => {
@@ -565,6 +628,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
         });
       });
     }
+    aplicarNivelTexto(viewer);
   }, [cesiumReady, gradeFina, props.eventsEnabled, props.ensoEnabled, props.ensoPhase, props.hazards, props.posts, props.vulnerabilityCountries, props.vulnerabilityLayer, props.weatherLayer, props.weatherPoints, props.windArcs]);
 
   return (

@@ -1,3 +1,10 @@
+/**
+ * EXPLICAÇÃO DIDÁTICA — client/src/components/PlanetGlobe.tsx
+ * O que é: Globo alternativo/legado em Three.js.
+ * ⚠️ CUIDADO: conferir se está em uso antes de mexer.
+ * Guia completo: EXPLICACAO-COMPLETA.txt na raiz do projeto.
+ * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
+ */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Flame, LocateFixed, Map, MapPin, Minus, Pause, Play, Plus, RotateCcw, ShieldAlert, Wind, Waves, X } from "lucide-react";
 import { CloudLightning, Snowflake, Thermometer } from "lucide-react";
@@ -240,6 +247,8 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
   useTempo();
   const globeRef = useRef<CesiumGlobeHandle | null>(null);
   const [weatherLayer, setWeatherLayer] = useState<WeatherLayer>("heat");
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setAgora(new Date()), 1000); return () => clearInterval(t); }, []);
   const [windEnabled, setWindEnabled] = useState(true);
   const [windForecastStep, setWindForecastStep] = useState(0);
   const [windPlayback, setWindPlayback] = useState(false);
@@ -539,7 +548,7 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
         <div className="planet-picos" aria-live="polite">
           <div className="planet-picos-head">
             <b>{weatherLayer === "heat" ? "Picos de calor agora" : "Picos de frio agora"}</b>
-            <span>{grid ? `manchas suaves de 576 pontos reais (grade 10° GFS) · atualizado às ${horaLocal(grid.updatedAt)} (${rotuloFuso()}) · toque num local pra ver o dado exato dele` : "carregando grade global"}</span>
+            <span>{grid ? `globo clean realista · continentes → países → cidades por zoom · manchas suaves de 576 pontos reais (grade 10° GFS) · atualizado às ${horaLocal(grid.updatedAt)} (${rotuloFuso()}) · toque num local pra ver o dado exato dele` : "carregando grade global"}</span>
           </div>
           <div className="planet-modo-local" role="tablist" aria-label="Onde ver">
             <button role="tab" aria-selected={modoLocal === "eu"} className={modoLocal === "eu" ? "selected" : ""} onClick={ondeEstou}>📍 Onde eu estou</button>
@@ -570,6 +579,23 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
         </div>
       )}
       <div className={`planet-stage ${mapMode ? "street-view" : ""}`}>
+        {!mapMode && (
+          <div className="nasa-telemetria" aria-label="Telemetria do globo">
+            <div className="nasa-missao"><span className="nasa-dot" /> R.U.A. // MONITORAMENTO PLANETÁRIO</div>
+            <div className="nasa-grade">
+              <span>UTC<b>{agora.toISOString().slice(11, 19)}</b></span>
+              <span>LOCAL<b>{agora.toLocaleTimeString("pt-BR", { hour12: false })}</b></span>
+              <span>LAT<b>{focus.lat.toFixed(2)}°</b></span>
+              <span>LON<b>{focus.lng.toFixed(2)}°</b></span>
+              <span>ALT<b>{Math.round(altitude * 6378).toLocaleString("pt-BR")} km</b></span>
+              <span>NÍVEL<b>{altitude > 1.67 ? "CONTINENTES" : altitude > 0.72 ? "PAÍSES" : "CIDADES"}</b></span>
+              <span>EVENTOS<b>{hazards?.events.length ?? 0} ativos</b></span>
+              <span>FONTE<b>GFS · NOAA · GDACS</b></span>
+            </div>
+            <div className="nasa-escala"><i /><small>{altitude > 1.67 ? "≈ 5.000 km" : altitude > 0.72 ? "≈ 2.000 km" : "≈ 500 km"}</small></div>
+          </div>
+        )}
+        {!mapMode && <div className="nasa-reticula" aria-hidden="true"><i className="tl" /><i className="tr" /><i className="bl" /><i className="br" /></div>}
         {!mapMode && <div className="planet-touch-hint">Arraste pra girar · pinça pra zoom · toque num ponto</div>}
         {mapMode ? (
           <div className="planet-street-map">
