@@ -28,6 +28,7 @@ import JarvisAssistant from "@/components/JarvisAssistant";
 import ReportarBug from "@/pages/ReportarBug";
 import RiscoGuerras from "@/pages/RiscoGuerras";
 import Configuracoes from "@/pages/Configuracoes";
+import TutorialEAcessibilidade from "@/components/AcessibilidadeTutorial";
 
 function Router() {
   const { data: me, isLoading } = useMe();
@@ -68,6 +69,8 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <Router />
+      <a className="skip-link" href="#conteudo">Pular pro conteúdo</a>
+      <TutorialEAcessibilidade />
       <JarvisAssistant />
       <Composer />
       <Toaster />

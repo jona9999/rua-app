@@ -246,7 +246,16 @@ export default function Home() {
           <ChevronRight />
         </a>
 
-        <div className="ops-grid">
+        <nav className="home-atalhos" aria-label="Atalhos principais da R.U.A.">
+          <a href="/feed"><span aria-hidden="true">📰</span><b>Feed</b><small>Alertas e postagens</small></a>
+          <a href="/denuncias"><span aria-hidden="true">📌</span><b>Denúncias</b><small>Problema da cidade → órgão certo</small></a>
+          <a href="/comunidades"><span aria-hidden="true">👥</span><b>Comunidades</b><small>Grupos do bairro e assuntos</small></a>
+          <a href="/risco-guerras"><span aria-hidden="true">⚔️</span><b>Risco de guerras</b><small>Zonas monitoradas e notícias</small></a>
+          <button onClick={() => window.dispatchEvent(new CustomEvent("openTutorial"))}><span aria-hidden="true">🎓</span><b>Tutorial</b><small>Aprenda a usar, passo a passo</small></button>
+          <a href="/configuracoes"><span aria-hidden="true">♿</span><b>Acessibilidade</b><small>Fonte grande, voz, vibração, contraste</small></a>
+        </nav>
+
+        <div className="ops-grid" id="conteudo">
           <div className="ops-left-column">
             <Panel title="Leitura territorial" eyebrow="RUA · ÁREA EM FOCO" className="territory-panel">
               <div className="territory-focus">

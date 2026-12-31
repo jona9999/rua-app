@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import Idioma from "@/components/Idioma";
+import { AcessibilidadeConfig } from "@/components/AcessibilidadeTutorial";
 export default function Configuracoes() {
   const [me, setMe] = useState<any>(null);
   const [bio, setBio] = useState(""); const [cidade, setCidade] = useState(""); const [bairro, setBairro] = useState("");
@@ -21,6 +22,7 @@ export default function Configuracoes() {
     <main className="bug-aba">
       <h1>Configurações</h1>
       {me && <p>Conta: <b>@{me.username}</b></p>}
+      <AcessibilidadeConfig />
       <section><h2>Aparência e idioma</h2><Idioma /></section>
       <section><h2>Editar perfil</h2>
         <label>Bio<textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={3} maxLength={280} /></label>
@@ -40,7 +42,7 @@ export default function Configuracoes() {
         ))}
         <button onClick={() => { Object.keys(localStorage).filter((k) => k.startsWith("rua-") || k.startsWith("rua_")).forEach((k) => localStorage.removeItem(k)); setMsg("Memória local apagada ✅"); }}>Apagar memória deste aparelho</button>
       </section>
-      <section><h2>Ajuda</h2><a href="/reportar-bug">Reportar bug →</a><br /><a href="/apresentacao">Apresentação da R.U.A. →</a></section>
+      <section><h2>Ajuda</h2><button onClick={() => window.dispatchEvent(new CustomEvent("openTutorial"))}>▶ Tutorial da R.U.A.</button><br /><a href="/reportar-bug">Reportar bug →</a><br /><a href="/apresentacao">Apresentação da R.U.A. →</a></section>
       {msg && <p>{msg}</p>}
       <a href="/feed">← Voltar pro feed</a>
     </main>

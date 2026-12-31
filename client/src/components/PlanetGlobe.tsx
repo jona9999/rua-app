@@ -270,10 +270,10 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
   const [ensoEnabled, setEnsoEnabled] = useState(true);
   const [eventsEnabled, setEventsEnabled] = useState(true);
   // Marcações do globo: Todas / Nenhuma / cada categoria, preferência salva no aparelho
-  type Camada = "temperatura" | "desastres" | "guerra" | "feed" | "clima" | "politica";
+  type Camada = "temperatura" | "desastres" | "guerra" | "locais" | "feed" | "clima" | "politica";
   const [camadas, setCamadas] = useState<Record<Camada, boolean>>(() => {
-    try { return { temperatura: true, desastres: true, guerra: true, feed: true, clima: true, politica: true, ...JSON.parse(localStorage.getItem("rua-camadas-globo-v1") ?? "{}") }; }
-    catch { return { temperatura: true, desastres: true, guerra: true, feed: true, clima: true, politica: true }; }
+    try { return { temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true, ...JSON.parse(localStorage.getItem("rua-camadas-globo-v1") ?? "{}") }; }
+    catch { return { temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true }; }
   });
   const salvarCamadas = (novo: Record<Camada, boolean>) => { setCamadas(novo); try { localStorage.setItem("rua-camadas-globo-v1", JSON.stringify(novo)); } catch { /* ok */ } };
   const [selectedPoint, setSelectedPoint] = useState<GlobalWeatherPoint | null>(null);
@@ -554,9 +554,9 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
       </div>
       <div className="planet-camadas" role="group" aria-label="Marcações do globo">
         <span>MARCAÇÕES:</span>
-        <button onClick={() => salvarCamadas({ temperatura: true, desastres: true, guerra: true, feed: true, clima: true, politica: true })}>Todas</button>
-        <button onClick={() => salvarCamadas({ temperatura: false, desastres: false, guerra: false, feed: false, clima: false, politica: false })}>Nenhuma</button>
-        {([["temperatura", "🌡️ Temperatura"], ["desastres", "🚨 Desastres"], ["guerra", "⚔ Guerra"], ["feed", "📌 Feed/denúncias"], ["clima", "🌦️ Clima"], ["politica", "🏛️ Política"]] as const).map(([id, rotulo]) => (
+        <button onClick={() => salvarCamadas({ temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true })}>Todas</button>
+        <button onClick={() => salvarCamadas({ temperatura: false, desastres: false, guerra: false, locais: false, feed: false, clima: false, politica: false })}>Nenhuma</button>
+        {([["temperatura", "🌡️ Temperatura"], ["desastres", "🚨 Desastres"], ["guerra", "⚔ Risco de guerra"], ["locais", "📍 Locais (continentes/países/cidades)"], ["feed", "📌 Feed/denúncias"], ["clima", "🌦️ Clima"], ["politica", "🏛️ Política"]] as const).map(([id, rotulo]) => (
           <button key={id} aria-pressed={camadas[id]} className={camadas[id] ? "ativa" : ""} onClick={() => salvarCamadas({ ...camadas, [id]: !camadas[id] })}>{rotulo}</button>
         ))}
       </div>
@@ -673,6 +673,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
             feedMarkers={feedMarkersVisiveis}
             mostrarTemperatura={camadas.temperatura}
             mostrarGuerra={camadas.guerra}
+            mostrarLocais={camadas.locais}
             onFeedClick={(m) => { setSelectedFeed(m); focusAt(m.lat, m.lng); }}
             weatherPoints={weatherPoints}
             weatherLayer={weatherLayer}

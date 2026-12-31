@@ -70,6 +70,7 @@ interface Props {
   onFeedClick?: (marker: FeedMarker) => void;
   mostrarTemperatura?: boolean;
   mostrarGuerra?: boolean;
+  mostrarLocais?: boolean;
   weatherPoints: GlobalWeatherPoint[];
   weatherLayer: WeatherLayer;
   windArcs: WindArc[];
@@ -486,16 +487,16 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     const Cesium = cesiumRef.current;
     if (!viewer || !Cesium || viewer.isDestroyed()) return;
     viewer.entities.removeAll();
-    // Texto hierárquico clean por zoom
-    CONTINENTES.forEach((c) => viewer.entities.add({ id: `continente:${c.nome}`,
+    // Texto hierárquico clean por zoom (camada Locais liga/desliga)
+    if (props.mostrarLocais !== false) CONTINENTES.forEach((c) => viewer.entities.add({ id: `continente:${c.nome}`,
       position: Cesium.Cartesian3.fromDegrees(c.lng, c.lat, 40_000),
       label: { text: c.nome, font: "600 15px Rajdhani, Inter, sans-serif", fillColor: Cesium.Color.WHITE.withAlpha(0.92), outlineColor: Cesium.Color.BLACK.withAlpha(0.85), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, eyeOffset: new Cesium.Cartesian3(0, 0, -600_000) },
     }));
-    PAISES.forEach(([nome, lat, lng]) => viewer.entities.add({ id: `pais:${nome}`,
+    if (props.mostrarLocais !== false) PAISES.forEach(([nome, lat, lng]) => viewer.entities.add({ id: `pais:${nome}`,
       position: Cesium.Cartesian3.fromDegrees(lng, lat, 35_000),
       label: { text: nome, font: "600 13px Rajdhani, Inter, sans-serif", fillColor: Cesium.Color.WHITE.withAlpha(0.95), outlineColor: Cesium.Color.BLACK.withAlpha(0.85), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, eyeOffset: new Cesium.Cartesian3(0, 0, -600_000) },
     }));
-    CIDADES.forEach(([nome, lat, lng]) => viewer.entities.add({ id: `cidade:${nome}`,
+    if (props.mostrarLocais !== false) CIDADES.forEach(([nome, lat, lng]) => viewer.entities.add({ id: `cidade:${nome}`,
       position: Cesium.Cartesian3.fromDegrees(lng, lat, 25_000),
       point: { pixelSize: nome === "Souto Soares" ? 7 : 5, color: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#0891b2"), outlineWidth: 2 },
       label: { text: tempCidades[nome] != null && props.mostrarTemperatura !== false ? `${nome} ${tempCidades[nome].toFixed(1)}°C` : nome, font: nome === "Souto Soares" ? "bold 13px Rajdhani, Inter, sans-serif" : "600 12px Rajdhani, Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK.withAlpha(0.9), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, eyeOffset: new Cesium.Cartesian3(0, 0, -400_000), pixelOffset: new Cesium.Cartesian2(0, -14) },
@@ -671,7 +672,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       });
     }
     aplicarNivelTexto(viewer);
-  }, [cesiumReady, gradeFina, props.eventsEnabled, props.ensoEnabled, props.ensoPhase, props.hazards, props.posts, props.vulnerabilityCountries, props.vulnerabilityLayer, props.weatherLayer, props.weatherPoints, props.windArcs, props.feedMarkers, props.mostrarTemperatura, props.mostrarGuerra, tempCidades]);
+  }, [cesiumReady, gradeFina, props.eventsEnabled, props.ensoEnabled, props.ensoPhase, props.hazards, props.posts, props.vulnerabilityCountries, props.vulnerabilityLayer, props.weatherLayer, props.weatherPoints, props.windArcs, props.feedMarkers, props.mostrarTemperatura, props.mostrarGuerra, props.mostrarLocais, tempCidades]);
 
   return (
     <div className="cesium-globe-wrap">
