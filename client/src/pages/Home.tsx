@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity, AlertTriangle, Bell, ChevronRight, CloudRain, Filter,
-  MapPin, Menu, Radio, ShieldAlert, Sprout, Thermometer, Wifi, X
+  MapPin, Menu, Radio, ShieldAlert, Sprout, Thermometer, Wifi, X, Newspaper, Pin, Users, Swords, GraduationCap, Accessibility, Satellite, MessageSquareText
 } from "lucide-react";
 import type { Post } from "@shared/schema";
 import type { ClimateOutlook } from "@shared/climate-outlook";
@@ -242,17 +242,18 @@ export default function Home() {
 
         <a className="agro-destaque" href="/agro" data-testid="agro-destaque">
           <span className="agro-destaque-ico"><Sprout /></span>
-          <span className="agro-destaque-txt"><b>🌱 AGRO — ÉPOCA DE PLANTAR</b><small>Feijão, milho, mandioca e mais: época exata pela temperatura, chuva e sua cidade. Toque pra abrir.</small></span>
+          <span className="agro-destaque-txt"><b><Sprout aria-hidden /> AGRO — ÉPOCA DE PLANTAR</b><small>Feijão, milho, mandioca e mais: época exata pela temperatura, chuva e sua cidade. Toque pra abrir.</small></span>
           <ChevronRight />
         </a>
 
         <nav className="home-atalhos" aria-label="Atalhos principais da R.U.A.">
-          <a href="/feed"><span aria-hidden="true">📰</span><b>Feed</b><small>Alertas e postagens</small></a>
-          <a href="/denuncias"><span aria-hidden="true">📌</span><b>Denúncias</b><small>Problema da cidade → órgão certo</small></a>
-          <a href="/comunidades"><span aria-hidden="true">👥</span><b>Comunidades</b><small>Grupos do bairro e assuntos</small></a>
-          <a href="/risco-guerras"><span aria-hidden="true">⚔️</span><b>Risco de guerras</b><small>Zonas monitoradas e notícias</small></a>
-          <button onClick={() => window.dispatchEvent(new CustomEvent("openTutorial"))}><span aria-hidden="true">🎓</span><b>Tutorial</b><small>Aprenda a usar, passo a passo</small></button>
-          <a href="/configuracoes"><span aria-hidden="true">♿</span><b>Acessibilidade</b><small>Fonte grande, voz, vibração, contraste</small></a>
+          <a href="/feed"><span aria-hidden="true"><Newspaper /></span><b>Feed</b><small>Alertas e postagens</small></a>
+          <a href="/denuncias"><span aria-hidden="true"><Pin /></span><b>Denúncias</b><small>Problema da cidade → órgão certo</small></a>
+          <a href="/batepapo"><span aria-hidden="true"><MessageSquareText /></span><b>Bate-papo</b><small>Conversas e grupos</small></a>
+          <a href="/comunidades"><span aria-hidden="true"><Users /></span><b>Comunidades</b><small>Grupos do bairro e assuntos</small></a>
+          <a href="/risco-guerras"><span aria-hidden="true"><Swords /></span><b>Risco de guerras</b><small>Zonas monitoradas e notícias</small></a>
+          <button onClick={() => window.dispatchEvent(new CustomEvent("openTutorial"))}><span aria-hidden="true"><GraduationCap /></span><b>Tutorial</b><small>Aprenda a usar, passo a passo</small></button>
+          <a href="/configuracoes"><span aria-hidden="true"><Accessibility /></span><b>Acessibilidade</b><small>Fonte grande, voz, vibração, contraste</small></a>
         </nav>
 
         <div className="ops-grid" id="conteudo">

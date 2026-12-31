@@ -2,7 +2,7 @@
  * EXPLICAÇÃO DIDÁTICA — Acessibilidade + Tutorial da R.U.A.
  * Surdo: tudo em texto/legenda visual + vibração. Mudo: nada depende de voz.
  * Cego: leitor de tela (ARIA), alto contraste, fonte grande, narração opcional.
- * ✅ PODE ALTERAR textos do tutorial. ⚠️ Não prometer Libras sem intérprete.
+ * ✅ PODE ALTERAR textos do tutorial. ⚠Não prometer Libras sem intérprete.
  * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
  */
 import { useEffect, useRef, useState } from "react";
@@ -33,13 +33,13 @@ export function alertarVisual(texto: string) {
 }
 
 const OPCOES: Array<[keyof A11y, string, string]> = [
-  ["fonteGrande", "🔠 Fonte grande", "Letras maiores em todo o app"],
+  ["fonteGrande", "Fonte grande", "Letras maiores em todo o app"],
   ["altoContraste", "◐ Alto contraste", "Fundo escuro, texto branco e bordas fortes"],
-  ["reduzirMovimento", "⏸️ Reduzir movimento", "Menos animação na tela"],
-  ["alertasVisuais", "🔔 Alertas visuais + vibração", "Alerta aparece escrito e o celular vibra (ajuda quem não ouve)"],
-  ["legendas", "💬 Legendas e texto em tudo", "Nada só por som ou voz: tudo também escrito"],
-  ["narracao", "🔊 Narração por voz", "A R.U.A. lê o tutorial e os alertas em voz alta"],
-  ["textoSimples", "📖 Texto simples", "Frases curtas e diretas"],
+  ["reduzirMovimento", "⏸Reduzir movimento", "Menos animação na tela"],
+  ["alertasVisuais", "Alertas visuais + vibração", "Alerta aparece escrito e o celular vibra (ajuda quem não ouve)"],
+  ["legendas", "Legendas e texto em tudo", "Nada só por som ou voz: tudo também escrito"],
+  ["narracao", "Narração por voz", "A R.U.A. lê o tutorial e os alertas em voz alta"],
+  ["textoSimples", "Texto simples", "Frases curtas e diretas"],
 ];
 
 export function AcessibilidadeConfig() {
@@ -47,7 +47,7 @@ export function AcessibilidadeConfig() {
   const mudar = (k: keyof A11y) => { const novo = { ...a, [k]: !a[k] }; setA(novo); localStorage.setItem("rua-acessibilidade-v1", JSON.stringify(novo)); aplicarA11y(novo); if (k === "narracao" && novo.narracao) setTimeout(() => falar("Narração ligada. A R.U.A. vai ler o tutorial e os alertas."), 50); };
   return (
     <section aria-labelledby="a11y-titulo" className="a11y-config">
-      <h2 id="a11y-titulo">♿ Acessibilidade</h2>
+      <h2 id="a11y-titulo">Acessibilidade</h2>
       <p>Pra quem é surdo, mudo, cego ou tem baixa visão — e pra qualquer pessoa. Tudo fica salvo neste aparelho. Você não precisa falar nem ouvir pra usar a R.U.A.: tudo tem botão e texto.</p>
       {OPCOES.map(([k, rotulo, ajuda]) => (
         <label key={k} className="a11y-opcao">
@@ -65,14 +65,14 @@ export function AcessibilidadeConfig() {
 }
 
 const PASSOS = [
-  { icone: "🌍", titulo: "Bem-vindo à R.U.A.", texto: "Rede Urbana de Ação. Aqui você vê o planeta, a sua cidade e ajuda a melhorar onde mora. É grátis." },
-  { icone: "🛰️", titulo: "O globo", texto: "Arraste pra girar. Aperte com dois dedos pra aproximar. Toque num lugar pra ver temperatura exata e o que está acontecendo ali." },
-  { icone: "🏷️", titulo: "Marcações do globo", texto: "Nos botões MARCAÇÕES você liga e desliga: temperatura, desastres, risco de guerra, locais, feed, clima e política. Todas ou nenhuma, você escolhe." },
-  { icone: "🌱", titulo: "Agro", texto: "Na tela principal tem o botão verde AGRO. Ele diz a época certa de plantar cada cultura na sua cidade." },
-  { icone: "📌", titulo: "Denunciar problema", texto: "Buraco, falta de luz, esgoto: toque em Nova denúncia ou na aba Denúncias. Escolha o assunto e a R.U.A. indica o órgão certo da cidade." },
-  { icone: "📰", titulo: "Feed e comunidades", texto: "No Feed você vê alertas e postagens. Nas Comunidades você entra no grupo do seu bairro ou assunto e conversa." },
-  { icone: "♿", titulo: "Acessibilidade", texto: "Em Configurações tem fonte grande, alto contraste, narração por voz, alertas visuais com vibração e legendas. Nada depende só de ouvir ou falar." },
-  { icone: "✅", titulo: "Pronto!", texto: "Você já sabe o principal. Pra rever este tutorial, toque em Tutorial na tela principal. Bom uso!" },
+  { icone: "◎", titulo: "Bem-vindo à R.U.A.", texto: "Rede Urbana de Ação. Aqui você vê o planeta, a sua cidade e ajuda a melhorar onde mora. É grátis." },
+  { icone: "✦", titulo: "O globo", texto: "Arraste pra girar. Aperte com dois dedos pra aproximar. Toque num lugar pra ver temperatura exata e o que está acontecendo ali." },
+  { icone: "⬢", titulo: "Marcações do globo", texto: "Nos botões MARCAÇÕES você liga e desliga: temperatura, desastres, risco de guerra, locais, feed, clima e política. Todas ou nenhuma, você escolhe." },
+  { icone: "◆", titulo: "Agro", texto: "Na tela principal tem o botão verde AGRO. Ele diz a época certa de plantar cada cultura na sua cidade." },
+  { icone: "▲", titulo: "Denunciar problema", texto: "Buraco, falta de luz, esgoto: toque em Nova denúncia ou na aba Denúncias. Escolha o assunto e a R.U.A. indica o órgão certo da cidade." },
+  { icone: "▦", titulo: "Feed e comunidades", texto: "No Feed você vê alertas e postagens. Nas Comunidades você entra no grupo do seu bairro ou assunto e conversa." },
+  { icone: "◐", titulo: "Acessibilidade", texto: "Em Configurações tem fonte grande, alto contraste, narração por voz, alertas visuais com vibração e legendas. Nada depende só de ouvir ou falar." },
+  { icone: "✓", titulo: "Pronto!", texto: "Você já sabe o principal. Pra rever este tutorial, toque em Tutorial na tela principal. Bom uso!" },
 ];
 
 export default function TutorialEAcessibilidade() {
@@ -100,7 +100,7 @@ export default function TutorialEAcessibilidade() {
         <div className="tutorial-pontos" aria-hidden="true">{PASSOS.map((_, i) => <i key={i} className={i === passo ? "ativo" : ""} />)}</div>
         <div className="tutorial-botoes">
           <button disabled={passo === 0} onClick={() => setPasso(passo - 1)}>← Voltar</button>
-          <button onClick={() => falar(`${p.titulo}. ${p.texto}`)} aria-label="Ouvir este passo">🔊 Ouvir</button>
+          <button onClick={() => falar(`${p.titulo}. ${p.texto}`)} aria-label="Ouvir este passo">Ouvir</button>
           {passo < PASSOS.length - 1 ? <button className="tutorial-principal" onClick={() => setPasso(passo + 1)}>Próximo →</button> : <button className="tutorial-principal" onClick={fechar}>Começar ✓</button>}
         </div>
       </div>

@@ -8,6 +8,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type * as Cesium from "cesium";
 import type { Post } from "@shared/schema";
+import { aprenderErro } from "@/lib/selfHealing";
 import type {
   GlobalHazardEvent,
   GlobalHazards,
@@ -108,7 +109,7 @@ function weatherColor(point: GlobalWeatherPoint, layer: WeatherLayer) {
 const ESCALA_TEMP: Array<[number, number, number, number]> = [
   [-45, 30, 27, 110], [-35, 49, 46, 180], [-25, 29, 100, 230], [-15, 2, 150, 220],
   [-5, 56, 200, 248], [5, 45, 220, 180], [15, 150, 230, 60], [22, 250, 210, 30],
-  [28, 251, 150, 50], [34, 249, 100, 20], [40, 230, 40, 35], [46, 160, 20, 30],
+  [28, 251, 150, 50], [35, 255, 110, 0], [40, 255, 0, 0], [45, 200, 0, 25], [50, 140, 0, 40],
 ];
 function corTemperatura(t: number): [number, number, number] {
   const stops = ESCALA_TEMP;
@@ -211,7 +212,7 @@ function texturaTemperatura(pontos: PontoFino[]): HTMLCanvasElement | null {
       const idx = (y * W + x) * 4;
       img.data[idx] = r; img.data[idx + 1] = g; img.data[idx + 2] = b;
       // Bem visível, mais forte nos extremos, continentes ainda legíveis
-      img.data[idx + 3] = Math.round(255 * Math.min(0.62, 0.42 + Math.abs(t - 14) / 160)); // clean: satélite legível, mancha visível
+      img.data[idx + 3] = Math.round(255 * (t >= 40 ? 0.82 : t >= 35 ? 0.72 : Math.min(0.62, 0.42 + Math.abs(t - 14) / 160))); // calor extremo vermelho vivo e visível
     }
   }
   ctx.putImageData(img, 0, 0);
@@ -286,6 +287,8 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
   const [globoErro, setGloboErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const propsRef = useRef(props);
+  const assinaturaRef = useRef("");
+  const materialCacheRef = useRef<{ canvas: HTMLCanvasElement; material: Cesium.ImageMaterialProperty } | null>(null);
   propsRef.current = props;
 
   useImperativeHandle(ref, () => ({
@@ -340,6 +343,22 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       viewer.scene.globe.maximumScreenSpaceError = 1.5;
       viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
       viewer.scene.postProcessStages.fxaa.enabled = true;
+      // Self-healing do globo: watchdog de FPS — se travar/piscar, baixa qualidade sozinho e registra.
+      let frames = 0; let inicioJanela = performance.now(); let degradou = false;
+      viewer.scene.postRender.addEventListener(() => {
+        frames++;
+        const agoraMs = performance.now();
+        if (agoraMs - inicioJanela >= 4000) {
+          const fps = frames * 1000 / (agoraMs - inicioJanela);
+          frames = 0; inicioJanela = agoraMs;
+          if (!degradou && fps > 0 && fps < 12 && viewer && !viewer.isDestroyed()) {
+            degradou = true;
+            viewer.resolutionScale = Math.min(viewer.resolutionScale, 1.25);
+            viewer.scene.postProcessStages.fxaa.enabled = false;
+            aprenderErro(`globo-fps-baixo ${fps.toFixed(0)} → qualidade reduzida (self-healing)`);
+          }
+        }
+      });
       if (viewer.scene.skyBox) viewer.scene.skyBox.show = false;
       if (viewer.scene.sun) viewer.scene.sun.show = false;
       if (viewer.scene.moon) viewer.scene.moon.show = false;
@@ -361,7 +380,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
               url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
               credit: "Esri, Maxar, Earthstar Geographics", maximumLevel: 17,
             }));
-            satelite.brightness = 1.06; satelite.contrast = 1.08; satelite.saturation = 1.18; // realista, sem cor estourada
+            satelite.brightness = 1.06; (satelite as any).errorEvent?.addEventListener?.(() => { satelite.show = false; aprenderErro("globo-tile-satelite-falhou → base local (self-healing)"); }); satelite.contrast = 1.08; satelite.saturation = 1.18; // realista, sem cor estourada
           } catch {}
         }
       }).catch(() => undefined);
@@ -486,6 +505,12 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     const viewer = viewerRef.current;
     const Cesium = cesiumRef.current;
     if (!viewer || !Cesium || viewer.isDestroyed()) return;
+    // Anti-flicker (Jon 30/12: globo piscando): relógio/telemetria re-renderiza o pai a cada 1s;
+    // se os dados do globo não mudaram, NÃO reconstruir entidades (removeAll = piscar).
+    const assinatura = JSON.stringify([cesiumReady, gradeFina.length, gradeFina[0]?.temperatureC, props.weatherLayer, props.weatherPoints.length, props.weatherPoints[0]?.temperatureC, props.windArcs.length, props.windArcs[0]?.speed, props.hazards?.events.length, props.hazards?.updatedAt, props.posts.length, props.feedMarkers?.length, props.feedMarkers?.[0]?.id, props.eventsEnabled, props.ensoEnabled, props.ensoPhase, props.vulnerabilityLayer, props.vulnerabilityCountries.length, props.mostrarTemperatura, props.mostrarGuerra, props.mostrarLocais, Object.keys(tempCidades).length]);
+    if (assinatura === assinaturaRef.current && viewer.entities.values.length > 0) return;
+    assinaturaRef.current = assinatura;
+    viewer.entities.suspendEvents();
     viewer.entities.removeAll();
     // Texto hierárquico clean por zoom (camada Locais liga/desliga)
     if (props.mostrarLocais !== false) CONTINENTES.forEach((c) => viewer.entities.add({ id: `continente:${c.nome}`,
@@ -512,7 +537,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
           id: "manchas-temperatura",
           rectangle: {
             coordinates: Cesium.Rectangle.fromDegrees(-180, -90, 180, 90),
-            material: new Cesium.ImageMaterialProperty({ image: textura, transparent: true }),
+            material: (materialCacheRef.current?.canvas === textura ? materialCacheRef.current.material : (materialCacheRef.current = { canvas: textura, material: new Cesium.ImageMaterialProperty({ image: textura, transparent: true }) }).material),
             granularity: Cesium.Math.toRadians(2),
             height: 6_000,
           },
@@ -551,14 +576,14 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
         id: `report:${post.id}`,
         name: post.title,
         position: Cesium.Cartesian3.fromDegrees(post.lng, post.lat, 7_000),
-        point: { pixelSize: 9, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }, label: { text: `🔧 ${post.title.slice(0, 28)}`, font: "600 11px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -16), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 1_200_000) },
+        point: { pixelSize: 9, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }, label: { text: `◆ ${post.title.slice(0, 28)}`, font: "600 11px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -16), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 1_200_000) },
       });
     });
 
     const FEED_ESTILO: Record<string, { cor: string; icone: string }> = {
-      infraestrutura: { cor: "#fb923c", icone: "🔧" }, desastres: { cor: "#ef4444", icone: "🚨" },
-      clima: { cor: "#22d3ee", icone: "🌡️" }, politica: { cor: "#a78bfa", icone: "🏛️" },
-      comunidade: { cor: "#4ade80", icone: "👥" }, noticias: { cor: "#facc15", icone: "📰" },
+      infraestrutura: { cor: "#fb923c", icone: "◆" }, desastres: { cor: "#ef4444", icone: "▲" },
+      clima: { cor: "#22d3ee", icone: "●" }, politica: { cor: "#a78bfa", icone: "■" },
+      comunidade: { cor: "#4ade80", icone: "⬢" }, noticias: { cor: "#facc15", icone: "✦" },
     };
     (props.feedMarkers ?? []).forEach((m) => {
       const estilo = FEED_ESTILO[m.categoria] ?? FEED_ESTILO.noticias;
@@ -571,7 +596,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     });
 
     [...props.windArcs].sort((a, b) => b.speed - a.speed).slice(0, 3).forEach((arc) => {
-      viewer.entities.add({ position: Cesium.Cartesian3.fromDegrees(arc.startLng, arc.startLat, 26_000), label: { text: `💨 ${arc.speed.toFixed(0)} km/h`, font: "bold 10px Inter, sans-serif", fillColor: Cesium.Color.fromCssColorString("#a5f3fc"), outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 6_000_000) } });
+      viewer.entities.add({ position: Cesium.Cartesian3.fromDegrees(arc.startLng, arc.startLat, 26_000), label: { text: `≋ ${arc.speed.toFixed(0)} km/h`, font: "bold 10px Inter, sans-serif", fillColor: Cesium.Color.fromCssColorString("#a5f3fc"), outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 6_000_000) } });
     });
     props.windArcs.forEach((arc) => {
       const color = arc.speed >= 55 ? Cesium.Color.fromCssColorString("#edae68") : Cesium.Color.fromCssColorString("#63d4e5");
@@ -630,7 +655,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
           name: `${event.name} · ${event.source}`,
           position: Cesium.Cartesian3.fromDegrees(event.longitude, event.latitude, 18_000),
           point: { pixelSize: event.kind === "cyclone" ? 14 : 11, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
-          label: { text: `${{ cyclone: "🌀", earthquake: "🌍", tsunami: "🌊", flood: "🌧️", wildfire: "🔥", drought: "☀️", volcano: "🌋" }[event.kind]}`, font: "13px Inter, sans-serif", pixelOffset: new Cesium.Cartesian2(0, -16), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 14_000_000) },
+          label: { text: `${{ cyclone: "◎", earthquake: "◉", tsunami: "≋", flood: "▼", wildfire: "▲", drought: "○", volcano: "△" }[event.kind]}`, font: "13px Inter, sans-serif", pixelOffset: new Cesium.Cartesian2(0, -16), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 14_000_000) },
         });
       });
     }
@@ -645,7 +670,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       id: `guerra:${z.nome}`, name: z.nome,
       position: Cesium.Cartesian3.fromDegrees(z.lng, z.lat, 30_000),
       point: { pixelSize: 15, color: Cesium.Color.fromCssColorString("#dc2626"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
-      label: { text: `⚔ ${z.nome.split(" ·")[0]}`, font: "bold 12px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#7f1d1d"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -20), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 12_000_000) },
+      label: { text: `✕ ${z.nome.split(" ·")[0]}`, font: "bold 12px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#7f1d1d"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -20), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 12_000_000) },
       ellipse: { semiMajorAxis: 650_000, semiMinorAxis: 650_000, height: 25_000, material: Cesium.Color.fromCssColorString("#dc2626").withAlpha(0.16), outline: true, outlineColor: Cesium.Color.fromCssColorString("#f87171") },
     }));
     const brics = [
@@ -672,6 +697,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       });
     }
     aplicarNivelTexto(viewer);
+    viewer.entities.resumeEvents();
   }, [cesiumReady, gradeFina, props.eventsEnabled, props.ensoEnabled, props.ensoPhase, props.hazards, props.posts, props.vulnerabilityCountries, props.vulnerabilityLayer, props.weatherLayer, props.weatherPoints, props.windArcs, props.feedMarkers, props.mostrarTemperatura, props.mostrarGuerra, props.mostrarLocais, tempCidades]);
 
   return (
@@ -679,7 +705,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       <div ref={containerRef} className="cesium-globe-canvas" aria-label="Globo Cesium com imagens de satélite e camadas de risco" />
       {globoErro && (
         <div className="cesium-fallback" role="status">
-          <span aria-hidden>🌎</span>
+          <span aria-hidden>◎</span>
           <b>Globo 3D indisponível neste aparelho</b>
           <p>Seu navegador não conseguiu desenhar o globo agora. Os dados, alertas e o feed continuam funcionando normalmente.</p>
           <button onClick={() => { setGloboErro(false); setCesiumReady(false); setTentativa((t) => t + 1); }}>
