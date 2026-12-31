@@ -19,6 +19,8 @@ export function serveStatic(app: Express) {
 
   app.use(express.static(distPath));
 
+  // QA 31/12: API inexistente respondia HTML 200 — agora 404 JSON honesto.
+  app.use("/api/{*path}", (_req, res) => res.status(404).json({ error: "Rota de API não encontrada" }));
   // fall through to index.html if the file doesn't exist
   app.use("/{*path}", (_req, res) => {
     res.sendFile(path.resolve(distPath, "index.html"));

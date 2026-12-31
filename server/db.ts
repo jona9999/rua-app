@@ -134,9 +134,22 @@ function initDb(): Database.Database {
     );
   `);
 
-  const colunasPub = (instance.prepare("PRAGMA table_info(publicacoes)").all() as any[]).map((c) => c.name);
-  if (colunasPub.length && !colunasPub.includes("validada")) instance.exec("ALTER TABLE publicacoes ADD COLUMN validada INTEGER DEFAULT 0");
-  if (colunasPub.length && !colunasPub.includes("comunidade_id")) instance.exec("ALTER TABLE publicacoes ADD COLUMN comunidade_id TEXT");
+  // QA 31/12: produção tinha tabelas com schema antigo (comunidades/publicacoes/orgaos
+  // dando 500 logado). Garantir TODAS as colunas, não só as novas.
+  const garantirColunas = (tabela: string, cols: [string, string][]) => {
+    const existentes = (instance.prepare(`PRAGMA table_info(${tabela})`).all() as any[]).map((c) => c.name);
+    for (const [nome, tipo] of cols)
+      if (existentes.length && !existentes.includes(nome))
+        try { instance.exec(`ALTER TABLE ${tabela} ADD COLUMN ${nome} ${tipo}`); } catch (e) { console.error(`[db] migração ${tabela}.${nome}`, e); }
+  };
+  garantirColunas("publicacoes", [
+    ["user_id", "TEXT"], ["texto", "TEXT"], ["categoria", "TEXT DEFAULT 'comunidade'"],
+    ["local", "TEXT"], ["lat", "REAL"], ["lng", "REAL"], ["midia_url", "TEXT"],
+    ["midia_tipo", "TEXT"], ["alt_text", "TEXT"], ["sensivel", "INTEGER DEFAULT 0"],
+    ["status", "TEXT DEFAULT 'aprovado'"], ["motivo", "TEXT"], ["likes", "INTEGER DEFAULT 0"],
+    ["validada", "INTEGER DEFAULT 0"], ["comunidade_id", "TEXT"],
+    ["created_at", "DATETIME DEFAULT (datetime('now'))"],
+  ]);
   instance.exec(`
     CREATE TABLE IF NOT EXISTS comunidades (
       id TEXT PRIMARY KEY, nome TEXT NOT NULL, descricao TEXT, cidade TEXT,
@@ -149,9 +162,15 @@ function initDb(): Database.Database {
       PRIMARY KEY (comunidade_id, user_id)
     );
   `);
-  const colunasCom = (instance.prepare("PRAGMA table_info(comunidades)").all() as any[]).map((c) => c.name);
-  if (colunasCom.length && !colunasCom.includes("capa")) instance.exec("ALTER TABLE comunidades ADD COLUMN capa TEXT");
-  if (colunasCom.length && !colunasCom.includes("tags")) instance.exec("ALTER TABLE comunidades ADD COLUMN tags TEXT");
+  garantirColunas("comunidades", [
+    ["nome", "TEXT"], ["descricao", "TEXT"], ["cidade", "TEXT"], ["dono_id", "TEXT"],
+    ["oficial", "INTEGER DEFAULT 0"], ["capa", "TEXT"], ["tags", "TEXT"],
+    ["created_at", "DATETIME DEFAULT (datetime('now'))"],
+  ]);
+  garantirColunas("comunidade_membros", [
+    ["comunidade_id", "TEXT"], ["user_id", "TEXT"], ["papel", "TEXT DEFAULT 'membro'"],
+    ["created_at", "DATETIME DEFAULT (datetime('now'))"],
+  ]);
   try {
     const upd = instance.prepare("UPDATE comunidades SET capa=?, tags=? WHERE id=? AND (capa IS NULL OR capa='')");
     upd.run("/comunidades/souto-soares.webp", "Notícias,Avisos,Cidade", "oficial-souto-soares-alerta");
@@ -186,6 +205,8 @@ function initDb(): Database.Database {
       UNIQUE(publicacao_id, user_id, orgao)
     );
   `);
+  garantirColunas("orgaos_cidade", [["cidade", "TEXT"], ["uf", "TEXT"], ["orgao", "TEXT"], ["email", "TEXT"], ["site", "TEXT"], ["fonte", "TEXT"]]);
+  garantirColunas("encaminhamentos", [["publicacao_id", "TEXT"], ["user_id", "TEXT"], ["orgao", "TEXT"], ["cidade", "TEXT"], ["created_at", "DATETIME DEFAULT (datetime('now'))"]]);
   try {
     const ins = instance.prepare("INSERT OR IGNORE INTO orgaos_cidade (cidade, uf, orgao, email, site, fonte) VALUES (?, 'BA', ?, ?, ?, ?)");
     ins.run("Souto Soares", "secretaria", "gabinete@soutosoares.ba.gov.br", "https://www.soutosoares.ba.gov.br", "Diário Oficial do Município (soutosoares.ba.gov.br) — email do gabinete da Prefeitura; email direto da Secretaria de Infraestrutura não publicado");
