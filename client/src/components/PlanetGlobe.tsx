@@ -17,6 +17,12 @@ import { useQuery } from "@tanstack/react-query";
 import GraficoSeletor from "@/components/GraficoSeletor";
 import { atualizadoAs, dataHoraLocal, horaLocal, rotuloFuso, useTempo } from "@/lib/tempo";
 import type { WeatherData } from "@/components/WeatherAlert";
+import type { FeedItem } from "@/components/FeedItemCard";
+
+export interface FeedMarker {
+  id: string; categoria: string; titulo: string; mensagem: string; fonte: string;
+  fonteUrl: string | null; lat: number; lng: number; criadoEm: string; local: string | null;
+}
 
 export interface GlobalWeatherPoint {
   latitude: number;
@@ -113,6 +119,7 @@ export interface GlobalVulnerabilityData {
 
 interface Props {
   posts: Post[];
+  feedItems?: FeedItem[];
   grid?: GlobalWeatherGrid;
   hazards?: GlobalHazards;
   hazardsError?: boolean;
@@ -243,7 +250,7 @@ function oQueAcontece(pt: GlobalWeatherPoint) {
   return partes.join(" · ");
 }
 
-export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetryHazards, vulnerabilities, enso, focusedWeather, climateOutlook, climateOutlookLoading, climateOutlookError, onFocusChange }: Props) {
+export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, hazardsError, onRetryHazards, vulnerabilities, enso, focusedWeather, climateOutlook, climateOutlookLoading, climateOutlookError, onFocusChange }: Props) {
   useTempo();
   const globeRef = useRef<CesiumGlobeHandle | null>(null);
   const [weatherLayer, setWeatherLayer] = useState<WeatherLayer>("heat");
@@ -262,10 +269,27 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
   const [vulnerabilityLayer, setVulnerabilityLayer] = useState<VulnerabilityLayer | null>(null);
   const [ensoEnabled, setEnsoEnabled] = useState(true);
   const [eventsEnabled, setEventsEnabled] = useState(true);
+  // Marcações do globo: Todas / Nenhuma / cada categoria, preferência salva no aparelho
+  type Camada = "temperatura" | "desastres" | "guerra" | "feed" | "clima" | "politica";
+  const [camadas, setCamadas] = useState<Record<Camada, boolean>>(() => {
+    try { return { temperatura: true, desastres: true, guerra: true, feed: true, clima: true, politica: true, ...JSON.parse(localStorage.getItem("rua-camadas-globo-v1") ?? "{}") }; }
+    catch { return { temperatura: true, desastres: true, guerra: true, feed: true, clima: true, politica: true }; }
+  });
+  const salvarCamadas = (novo: Record<Camada, boolean>) => { setCamadas(novo); try { localStorage.setItem("rua-camadas-globo-v1", JSON.stringify(novo)); } catch { /* ok */ } };
   const [selectedPoint, setSelectedPoint] = useState<GlobalWeatherPoint | null>(null);
   const nomePonto = useNomeLocal(selectedPoint?.latitude ?? null, selectedPoint?.longitude ?? null);
   const [localClicado, setLocalClicado] = useState<{ lat: number; lng: number } | null>(null);
   const nomeClicado = useNomeLocal(localClicado?.lat ?? null, localClicado?.lng ?? null);
+  useEffect(() => {
+    const alvo = localClicado ?? { lat: -12.09, lng: -41.64 };
+    let vivo = true;
+    const params = new URLSearchParams({ latitude: String(alvo.lat), longitude: String(alvo.lng), current: "temperature_2m,apparent_temperature,wind_speed_10m", timezone: "GMT", cell_selection: "nearest" });
+    fetch(`https://api.open-meteo.com/v1/gfs?${params}`).then((r) => r.json()).then((d) => {
+      const c = d?.current; if (!vivo || !Number.isFinite(c?.temperature_2m)) return;
+      setTempExata({ lat: alvo.lat, lng: alvo.lng, temp: c.temperature_2m, sensacao: c.apparent_temperature, vento: c.wind_speed_10m ?? 0, hora: c.time });
+    }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [localClicado]);
   const pertoClicado = useMemo(() => {
     if (!localClicado) return null;
     const dist = (lat: number, lng: number) => Math.hypot(lat - localClicado.lat, lng - localClicado.lng);
@@ -276,6 +300,36 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
   }, [localClicado, grid?.points, hazards?.events, posts]);
   const [selectedHazard, setSelectedHazard] = useState<GlobalHazardEvent | null>(null);
   const [selectedCountry, setSelectedCountry] = useState<GlobalVulnerabilityCountry | null>(null);
+  const [selectedFeed, setSelectedFeed] = useState<FeedMarker | null>(null);
+  // Temperatura EXATA do ponto tocado/foco: busca na coordenada (GFS), não na célula da grade.
+  const [tempExata, setTempExata] = useState<{ lat: number; lng: number; temp: number; sensacao: number; vento: number; hora: string } | null>(null);
+  const { data: comunidadesData } = useQuery<{ comunidades?: Array<{ id: string; nome: string; descricao: string; cidade: string | null }> } | Array<{ id: string; nome: string; descricao: string; cidade: string | null }>>({ queryKey: ["/api/comunidades"], staleTime: 5 * 60 * 1000 });
+  const feedMarkers = useMemo<FeedMarker[]>(() => {
+    const marcadores: FeedMarker[] = [];
+    const vistos = new Set<string>();
+    for (const item of feedItems as any[]) {
+      if (item.lat == null || item.lng == null) continue; // sem localização: não inventa ponto
+      if (String(item.id).startsWith("hazard-")) continue; // desastre já tem marcador oficial
+      let categoria = "noticias", titulo = item.title ?? item.conteudo ?? "Publicação", mensagem = item.message ?? item.conteudo ?? "", fonte = item.sourceName ?? `@${item.handle ?? item.autor ?? "comunidade"}`;
+      if (item.itemType === "publicacao") { categoria = item.categoria ?? "comunidade"; titulo = `@${item.handle ?? item.autor}`; }
+      else if (item.kind === "weather") categoria = "clima";
+      else if (item.kind === "official") categoria = "desastres";
+      else if (item.kind === "local") categoria = "infraestrutura";
+      else if (item.kind === "news" && /prefeitura|c[âa]mara|vereador|prefeito|governo|guerra|brics/i.test(`${titulo} ${mensagem}`)) categoria = "politica";
+      const chave = `${categoria}:${titulo.toLowerCase().slice(0, 70)}:${item.lat.toFixed(2)},${item.lng.toFixed(2)}`;
+      if (vistos.has(chave)) continue; vistos.add(chave);
+      marcadores.push({ id: String(item.id), categoria, titulo, mensagem, fonte, fonteUrl: item.sourceUrl ?? null, lat: item.lat, lng: item.lng, criadoEm: item.observedAt ?? item.createdAt, local: item.local ?? item.neighborhood ?? null });
+    }
+    const comunidades = Array.isArray(comunidadesData) ? comunidadesData : comunidadesData?.comunidades ?? [];
+    for (const c of comunidades) {
+      if (c.cidade !== "Souto Soares") continue; // só cidade conhecida com coordenada certa
+      marcadores.push({ id: `comunidade-${c.id}`, categoria: "comunidade", titulo: `👥 ${c.nome}`, mensagem: c.descricao, fonte: "Comunidade R.U.A.", fonteUrl: null, lat: -12.09, lng: -41.64, criadoEm: new Date().toISOString(), local: "Souto Soares · BA" });
+    }
+    return marcadores.slice(0, 160);
+  }, [feedItems, comunidadesData]);
+  const feedSemLocal = useMemo(() => (feedItems as any[]).filter((i) => i.lat == null || i.lng == null).length, [feedItems]);
+  const feedMarkersVisiveis = feedMarkers.filter((m) =>
+    m.categoria === "clima" ? camadas.clima : m.categoria === "politica" ? camadas.politica : camadas.feed);
   // Foco inicial: Souto Soares, BA (cidade-base do projeto), não 8°N 0°E.
   const [focus, setFocus] = useState({ lat: -12.09, lng: -41.64 });
   const [altitude, setAltitude] = useState(1.05);
@@ -476,7 +530,7 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
       <header className="planet-monitor-header">
         <div>
           <span className="planet-kicker"><i /> MONITORAMENTO PLANETÁRIO · GFS + NOAA</span>
-          <h2>{mapMode ? "Mapa de ruas" : weatherLayer === "heat" ? "Terra · calor aparente" : weatherLayer === "cold" ? "Terra · massas de ar frio" : "Terra · tempestades e convecção"}</h2>
+          <h2>{mapMode ? "Mapa de ruas" : weatherLayer === "heat" ? "Terra · temperatura do ar" : weatherLayer === "cold" ? "Terra · massas de ar frio" : "Terra · tempestades e convecção"}</h2>
         </div>
         <div className="planet-live-state"><span>{grid ? `${grid.points.length} células globais` : "Carregando grade global"} · {hazards?.events.length ?? 0} eventos ativos</span><b>{grid ? formatGfsTime(grid.points[0]?.observedAt) : "—"}</b></div>
       </header>
@@ -497,6 +551,14 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
         <button onClick={() => { setFocus({ lat: -12.09, lng: -41.64 }); setAltitude(1.05); globeRef.current?.pointOfView({ lat: -12.09, lng: -41.64, altitude: 1.05 }, 800); }}><RotateCcw /> Recentrar no Brasil</button>
         <GraficoSeletor />
         <button onClick={() => { const el = document.querySelector(".planet-stage"); if (el && document.fullscreenElement) void document.exitFullscreen(); else void el?.requestFullscreen?.(); }}><Map /> Tela cheia</button>
+      </div>
+      <div className="planet-camadas" role="group" aria-label="Marcações do globo">
+        <span>MARCAÇÕES:</span>
+        <button onClick={() => salvarCamadas({ temperatura: true, desastres: true, guerra: true, feed: true, clima: true, politica: true })}>Todas</button>
+        <button onClick={() => salvarCamadas({ temperatura: false, desastres: false, guerra: false, feed: false, clima: false, politica: false })}>Nenhuma</button>
+        {([["temperatura", "🌡️ Temperatura"], ["desastres", "🚨 Desastres"], ["guerra", "⚔ Guerra"], ["feed", "📌 Feed/denúncias"], ["clima", "🌦️ Clima"], ["politica", "🏛️ Política"]] as const).map(([id, rotulo]) => (
+          <button key={id} aria-pressed={camadas[id]} className={camadas[id] ? "ativa" : ""} onClick={() => salvarCamadas({ ...camadas, [id]: !camadas[id] })}>{rotulo}</button>
+        ))}
       </div>
       {vulnerabilityLayer && (
         <div className="planet-vulnerability-controls" role="group" aria-label="Indicador de vulnerabilidade">
@@ -589,7 +651,10 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
               <span>LON<b>{focus.lng.toFixed(2)}°</b></span>
               <span>ALT<b>{Math.round(altitude * 6378).toLocaleString("pt-BR")} km</b></span>
               <span>NÍVEL<b>{altitude > 1.67 ? "CONTINENTES" : altitude > 0.72 ? "PAÍSES" : "CIDADES"}</b></span>
-              <span>EVENTOS<b>{hazards?.events.length ?? 0} ativos</b></span>
+              <span>TEMP<b>{tempExata ? `${tempExata.temp.toFixed(1)}°C` : "—"}</b></span>
+              <span>SENSAÇÃO<b>{tempExata ? `${tempExata.sensacao.toFixed(1)}°C` : "—"}</b></span>
+              <span>FEED<b>{feedMarkers.length} pontos</b></span>
+              <span>EVENTOS<b>{hazards?.events.length ?? 0}</b></span>
               <span>FONTE<b>GFS · NOAA · GDACS</b></span>
             </div>
             <div className="nasa-escala"><i /><small>{altitude > 1.67 ? "≈ 5.000 km" : altitude > 0.72 ? "≈ 2.000 km" : "≈ 500 km"}</small></div>
@@ -604,12 +669,16 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
         ) : (
           <CesiumGlobeCanvas
             ref={globeRef}
-            posts={mapPosts}
+            posts={camadas.feed ? mapPosts : []}
+            feedMarkers={feedMarkersVisiveis}
+            mostrarTemperatura={camadas.temperatura}
+            mostrarGuerra={camadas.guerra}
+            onFeedClick={(m) => { setSelectedFeed(m); focusAt(m.lat, m.lng); }}
             weatherPoints={weatherPoints}
             weatherLayer={weatherLayer}
             windArcs={windArcs}
             hazards={hazards}
-            eventsEnabled={eventsEnabled}
+            eventsEnabled={eventsEnabled && camadas.desastres}
             vulnerabilityCountries={vulnerabilityMarkers}
             vulnerabilityLayer={vulnerabilityLayer}
             ensoEnabled={ensoEnabled}
@@ -663,12 +732,22 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
         <aside className="planet-local-card" aria-live="polite">
           <div><span>LOCAL TOCADO · {formatCoordinate(localClicado.lat, localClicado.lng)}</span><h3>{nomeClicado || "Identificando país, estado e cidade…"}</h3></div>
           <button aria-label="Fechar local" onClick={() => setLocalClicado(null)}>✕</button>
-          {pertoClicado?.clima && <p><b>Clima:</b> {pertoClicado.clima.temperatureC.toFixed(1)}°C, sensação {pertoClicado.clima.apparentTemperatureC.toFixed(1)}°C · {oQueAcontece(pertoClicado.clima)} · vento {pertoClicado.clima.windSpeedKmh.toFixed(0)} km/h.</p>}
+          {tempExata && Math.abs(tempExata.lat - localClicado.lat) < 0.01 ? <p><b>Temperatura exata deste ponto:</b> {tempExata.temp.toFixed(1)}°C (ar real) · sensação {tempExata.sensacao.toFixed(1)}°C · vento {tempExata.vento.toFixed(0)} km/h · GFS {tempExata.hora?.slice(11, 16)} UTC.</p> : pertoClicado?.clima && <p><b>Clima (grade próxima):</b> {pertoClicado.clima.temperatureC.toFixed(1)}°C, sensação {pertoClicado.clima.apparentTemperatureC.toFixed(1)}°C · {oQueAcontece(pertoClicado.clima)} · vento {pertoClicado.clima.windSpeedKmh.toFixed(0)} km/h.</p>}
           {pertoClicado?.desastre ? <p><b>Desastre próximo:</b> {pertoClicado.desastre.name} — {pertoClicado.desastre.severityText ?? pertoClicado.desastre.description} ({pertoClicado.desastre.source}).</p> : <p><b>Desastres:</b> nenhum evento oficial próximo deste local agora.</p>}
           {pertoClicado?.infra ? <p><b>Infraestrutura:</b> {pertoClicado.infra.title} — {(pertoClicado.infra as { description?: string }).description ?? "denúncia registrada na R.U.A."}</p> : <p><b>Infraestrutura:</b> nenhuma denúncia da R.U.A. perto daqui ainda. Toque no + pra registrar.</p>}
         </aside>
       )}
       
+      {selectedFeed && (
+        <aside className="planet-local-card" aria-live="polite">
+          <div><span>FEED NO GLOBO · {selectedFeed.categoria.toUpperCase()}{selectedFeed.local ? ` · ${selectedFeed.local}` : ""}</span><h3>{selectedFeed.titulo}</h3></div>
+          <button aria-label="Fechar item do feed" onClick={() => setSelectedFeed(null)}>✕</button>
+          <p>{selectedFeed.mensagem}</p>
+          <p><b>Fonte:</b> {selectedFeed.fonte} · {new Date(selectedFeed.criadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>
+          <p><a href="/feed">Ver no feed →</a>{selectedFeed.fonteUrl ? <> · <a href={selectedFeed.fonteUrl} target="_blank" rel="noreferrer">Fonte original</a></> : null}</p>
+        </aside>
+      )}
+      <p className="planet-feed-globo-nota">🛰️ Tudo do feed com localização aparece no globo: {feedMarkers.length} marcadores por categoria (toque num ponto){feedSemLocal ? ` · ${feedSemLocal} itens sem localização ficam só no feed, sem ponto inventado` : ""}.</p>
       {ensoEnabled && enso && (
         <section className="enso-painel" aria-live="polite" data-testid="enso-painel">
           <b>{enso.phase === "el_nino_signal" ? "🌊 El Niño" : enso.phase === "la_nina_signal" ? "🌊 La Niña" : "🌊 Pacífico neutro"}{enso.intensidade && enso.phase !== "neutral" ? ` ${enso.intensidade}` : ""}</b>
@@ -678,7 +757,7 @@ export default function PlanetGlobe({ posts, grid, hazards, hazardsError, onRetr
         </section>
       )}
       <details className="planet-legend-wrap"><summary>Legenda e fontes</summary><div className="planet-legend">
-        <span><i className="heat" /> Calor aparente GFS</span>
+        <span><i className="heat" /> Temperatura do ar real GFS (sensação separada no cartão)</span>
         <span><i className="cold" /> Ar frio · mínimas GFS</span>
         <span><i className="storm" /> Tempestades · WMO/CAPE/rajada</span>
         <span><i className="wind" /> Vento GFS · direção + velocidade</span>

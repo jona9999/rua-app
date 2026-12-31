@@ -1571,3 +1571,18 @@ body.tema-claro .agro-janela{color:#14532d!important}body.tema-claro .agro-epoca
 .nasa-missao { white-space: nowrap; font-size: 9px; }
 @media (max-width: 760px) { .planet-touch-hint { display: none !important; } .nasa-telemetria { max-width: 78%; } }
 .nasa-telemetria { transform: scale(.82); transform-origin: top left; }
+
+/* Agro destaque na principal + camadas do globo (Jon 30/12) */
+.agro-destaque{display:flex;align-items:center;gap:14px;margin:14px 0;padding:18px;border-radius:18px;text-decoration:none;color:#eafff2;background:linear-gradient(120deg,rgba(22,101,52,.85),rgba(4,47,46,.92) 55%,rgba(8,145,178,.55));border:1px solid rgba(74,222,128,.65);box-shadow:0 0 24px rgba(74,222,128,.28),inset 0 1px 0 rgba(255,255,255,.18);clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
+.agro-destaque-ico{display:grid;place-items:center;width:56px;height:56px;flex:none;border-radius:16px;background:rgba(74,222,128,.18);border:1px solid rgba(74,222,128,.7);color:#86efac}
+.agro-destaque-ico svg{width:32px;height:32px}
+.agro-destaque-txt{flex:1;display:flex;flex-direction:column;gap:3px}
+.agro-destaque-txt b{font-family:Rajdhani,sans-serif;font-size:21px;letter-spacing:.04em;color:#bbf7d0}
+.agro-destaque-txt small{font-size:13px;line-height:1.35;color:#d1fae5}
+.planet-camadas{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:10px 0}
+.planet-camadas>span{font-family:"Share Tech Mono",monospace;font-size:11px;letter-spacing:.12em;opacity:.85}
+.planet-camadas button{min-height:40px;padding:7px 12px;border-radius:999px;border:1px solid rgba(103,232,249,.35);background:rgba(4,18,38,.75);color:#9fc6da;font:600 13px Rajdhani,sans-serif;cursor:pointer}
+.planet-camadas button.ativa{background:rgba(8,145,178,.35);color:#e0faff;border-color:#22d3ee;box-shadow:0 0 12px rgba(34,211,238,.35)}
+.planet-feed-globo-nota{font-size:12px;opacity:.88;margin:8px 2px}
+.bn-item{min-width:48px;padding:6px 3px}
+@media (max-width:480px){.bn-item{font-size:12px}.bn-item svg{width:23px;height:23px}.agro-destaque-txt b{font-size:18px}}

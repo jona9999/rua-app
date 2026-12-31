@@ -6,7 +6,7 @@
  * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
  */
 import { useLocation } from "wouter";
-import { Home, Newspaper, Plus, CircleUserRound, MessageSquareText } from "lucide-react";
+import { Home, Newspaper, Plus, CircleUserRound, MessageSquareText, Sprout } from "lucide-react";
 
 /** Navegação principal no visual da referência: Início, Feed, + hexagonal, Bate-papo, Perfil. */
 export default function BottomNav() {
@@ -28,6 +28,7 @@ export default function BottomNav() {
         onClick={() => window.dispatchEvent(new CustomEvent("openComposer"))} data-testid="nav-denunciar">
         <Plus aria-hidden />
       </button>
+      {item("/agro", "Agro", Sprout)}
       {item("/batepapo", "Bate-papo", MessageSquareText)}
       {item("/perfil", "Perfil", CircleUserRound)}
     </nav>

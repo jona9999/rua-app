@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity, AlertTriangle, Bell, ChevronRight, CloudRain, Filter,
-  MapPin, Menu, Radio, ShieldAlert, Thermometer, Wifi, X
+  MapPin, Menu, Radio, ShieldAlert, Sprout, Thermometer, Wifi, X
 } from "lucide-react";
 import type { Post } from "@shared/schema";
 import type { ClimateOutlook } from "@shared/climate-outlook";
@@ -240,6 +240,12 @@ export default function Home() {
             <div className="status-location"><MapPin /> {focusLabel} <ChevronRight /></div>
         </div>
 
+        <a className="agro-destaque" href="/agro" data-testid="agro-destaque">
+          <span className="agro-destaque-ico"><Sprout /></span>
+          <span className="agro-destaque-txt"><b>🌱 AGRO — ÉPOCA DE PLANTAR</b><small>Feijão, milho, mandioca e mais: época exata pela temperatura, chuva e sua cidade. Toque pra abrir.</small></span>
+          <ChevronRight />
+        </a>
+
         <div className="ops-grid">
           <div className="ops-left-column">
             <Panel title="Leitura territorial" eyebrow="RUA · ÁREA EM FOCO" className="territory-panel">
@@ -276,6 +282,7 @@ export default function Home() {
           <div className="ops-center-column">
             <PlanetGlobe
               posts={allPosts}
+              feedItems={liveFeed?.items ?? []}
               grid={globalGrid}
               hazards={globalHazards}
               hazardsError={hazardsError}

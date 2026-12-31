@@ -16,6 +16,7 @@ import type {
   VulnerabilityLayer,
   WeatherLayer,
   WindArc,
+  FeedMarker,
 } from "@/components/PlanetGlobe";
 
 const EARTH_RADIUS_METERS = 6_378_137;
@@ -65,6 +66,10 @@ export interface CesiumGlobeHandle {
 
 interface Props {
   posts: Post[];
+  feedMarkers?: FeedMarker[];
+  onFeedClick?: (marker: FeedMarker) => void;
+  mostrarTemperatura?: boolean;
+  mostrarGuerra?: boolean;
   weatherPoints: GlobalWeatherPoint[];
   weatherLayer: WeatherLayer;
   windArcs: WindArc[];
@@ -260,6 +265,23 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     buscarGradeFina().then((pontos) => { if (ativo) setGradeFina(pontos); }).catch(() => undefined);
     return () => { ativo = false; };
   }, []);
+  const [tempCidades, setTempCidades] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let vivo = true;
+    try {
+      const salvo = JSON.parse(localStorage.getItem("rua-temp-cidades-v1") ?? "null");
+      if (salvo?.temps && Date.now() - salvo.ts < 3600000) { setTempCidades(salvo.temps); return; }
+    } catch { /* busca */ }
+    const params = new URLSearchParams({ latitude: CIDADES.map((c) => c[1]).join(","), longitude: CIDADES.map((c) => c[2]).join(","), current: "temperature_2m", timezone: "GMT", cell_selection: "nearest" });
+    fetch(`https://api.open-meteo.com/v1/gfs?${params}`).then((r) => r.json()).then((d) => {
+      if (!vivo || !Array.isArray(d)) return;
+      const temps: Record<string, number> = {};
+      d.forEach((item: any, i: number) => { if (Number.isFinite(item?.current?.temperature_2m)) temps[CIDADES[i][0]] = item.current.temperature_2m; });
+      setTempCidades(temps);
+      try { localStorage.setItem("rua-temp-cidades-v1", JSON.stringify({ ts: Date.now(), temps })); } catch { /* ok */ }
+    }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, []);
   const [globoErro, setGloboErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const propsRef = useRef(props);
@@ -407,6 +429,11 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
           if (country) current.onCountryClick(country);
           return;
         }
+        if (entityId.startsWith("feed:")) {
+          const marker = (current.feedMarkers ?? []).find((item) => item.id === entityId.slice(5));
+          if (marker) current.onFeedClick?.(marker);
+          return;
+        }
         if (entityId.startsWith("hazard:")) {
           const event = current.hazards?.events.find((item) => item.id === entityId.slice(7));
           if (event) current.onHazardClick(event);
@@ -471,10 +498,10 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     CIDADES.forEach(([nome, lat, lng]) => viewer.entities.add({ id: `cidade:${nome}`,
       position: Cesium.Cartesian3.fromDegrees(lng, lat, 25_000),
       point: { pixelSize: nome === "Souto Soares" ? 7 : 5, color: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#0891b2"), outlineWidth: 2 },
-      label: { text: nome, font: nome === "Souto Soares" ? "bold 13px Rajdhani, Inter, sans-serif" : "600 12px Rajdhani, Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK.withAlpha(0.9), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, eyeOffset: new Cesium.Cartesian3(0, 0, -400_000), pixelOffset: new Cesium.Cartesian2(0, -14) },
+      label: { text: tempCidades[nome] != null && props.mostrarTemperatura !== false ? `${nome} ${tempCidades[nome].toFixed(1)}°C` : nome, font: nome === "Souto Soares" ? "bold 13px Rajdhani, Inter, sans-serif" : "600 12px Rajdhani, Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK.withAlpha(0.9), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, eyeOffset: new Cesium.Cartesian3(0, 0, -400_000), pixelOffset: new Cesium.Cartesian2(0, -14) },
     }));
 
-    if (props.weatherLayer === "heat" || props.weatherLayer === "cold") {
+    if ((props.weatherLayer === "heat" || props.weatherLayer === "cold") && props.mostrarTemperatura !== false) {
       // Manchas suaves/orgânicas: textura interpolada da grade fina 10°
       // (fallback grade 15° do servidor), material Cesium sincronizado.
       const fonte: PontoFino[] = gradeFina.length ? gradeFina : props.weatherPoints;
@@ -524,6 +551,21 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
         name: post.title,
         position: Cesium.Cartesian3.fromDegrees(post.lng, post.lat, 7_000),
         point: { pixelSize: 9, color: Cesium.Color.fromCssColorString(color), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }, label: { text: `🔧 ${post.title.slice(0, 28)}`, font: "600 11px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -16), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 1_200_000) },
+      });
+    });
+
+    const FEED_ESTILO: Record<string, { cor: string; icone: string }> = {
+      infraestrutura: { cor: "#fb923c", icone: "🔧" }, desastres: { cor: "#ef4444", icone: "🚨" },
+      clima: { cor: "#22d3ee", icone: "🌡️" }, politica: { cor: "#a78bfa", icone: "🏛️" },
+      comunidade: { cor: "#4ade80", icone: "👥" }, noticias: { cor: "#facc15", icone: "📰" },
+    };
+    (props.feedMarkers ?? []).forEach((m) => {
+      const estilo = FEED_ESTILO[m.categoria] ?? FEED_ESTILO.noticias;
+      viewer.entities.add({
+        id: `feed:${m.id}`, name: m.titulo,
+        position: Cesium.Cartesian3.fromDegrees(m.lng, m.lat, 22_000),
+        point: { pixelSize: 11, color: Cesium.Color.fromCssColorString(estilo.cor), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 },
+        label: { text: estilo.icone, font: "13px Inter, sans-serif", pixelOffset: new Cesium.Cartesian2(0, -16), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 14_000_000) },
       });
     });
 
@@ -598,7 +640,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       { nome: "Sudão · guerra civil", lat: 15.6, lng: 32.5 }, { nome: "Mianmar · conflito interno", lat: 21.9, lng: 95.9 },
       { nome: "Estreito de Taiwan · tensão monitorada", lat: 24.5, lng: 119.5 }, { nome: "Mar do Sul da China · tensão monitorada", lat: 16.5, lng: 112.5 }, { nome: "Cuba · tensão monitorada", lat: 21.5, lng: -78.5 },
     ];
-    zonasGuerra.forEach((z) => viewer.entities.add({
+    if (props.mostrarGuerra !== false) zonasGuerra.forEach((z) => viewer.entities.add({
       id: `guerra:${z.nome}`, name: z.nome,
       position: Cesium.Cartesian3.fromDegrees(z.lng, z.lat, 30_000),
       point: { pixelSize: 15, color: Cesium.Color.fromCssColorString("#dc2626"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
@@ -610,7 +652,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       { nome: "BRICS · Índia", lat: 28.6, lng: 77.2 }, { nome: "BRICS · China", lat: 39.9, lng: 116.4 },
       { nome: "BRICS · África do Sul", lat: -25.7, lng: 28.2 },
     ];
-    brics.forEach((z) => viewer.entities.add({
+    if (props.mostrarGuerra !== false) brics.forEach((z) => viewer.entities.add({
       id: `brics:${z.nome}`, name: z.nome,
       position: Cesium.Cartesian3.fromDegrees(z.lng, z.lat, 30_000),
       point: { pixelSize: 10, color: Cesium.Color.fromCssColorString("#fbbf24"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
@@ -629,7 +671,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       });
     }
     aplicarNivelTexto(viewer);
-  }, [cesiumReady, gradeFina, props.eventsEnabled, props.ensoEnabled, props.ensoPhase, props.hazards, props.posts, props.vulnerabilityCountries, props.vulnerabilityLayer, props.weatherLayer, props.weatherPoints, props.windArcs]);
+  }, [cesiumReady, gradeFina, props.eventsEnabled, props.ensoEnabled, props.ensoPhase, props.hazards, props.posts, props.vulnerabilityCountries, props.vulnerabilityLayer, props.weatherLayer, props.weatherPoints, props.windArcs, props.feedMarkers, props.mostrarTemperatura, props.mostrarGuerra, tempCidades]);
 
   return (
     <div className="cesium-globe-wrap">
