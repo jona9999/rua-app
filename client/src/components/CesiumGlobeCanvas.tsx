@@ -34,9 +34,11 @@ declare global {
 let cesiumLoadPromise: Promise<CesiumLibrary> | null = null;
 
 function loadCesium(): Promise<CesiumLibrary> {
+  // SEMPRE definir: o script já vem no index.html, então window.Cesium existe
+  // antes daqui — sem isto, Workers/Assets podem resolver errado no Safari.
+  window.CESIUM_BASE_URL = "/cesium/";
   if (window.Cesium) return Promise.resolve(window.Cesium as CesiumLibrary);
   if (cesiumLoadPromise) return cesiumLoadPromise;
-  window.CESIUM_BASE_URL = "/cesium/";
   cesiumLoadPromise = new Promise<CesiumLibrary>((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>("script[data-cesium-bundle]");
     const script = existing ?? document.createElement("script");
@@ -247,14 +249,14 @@ const CIDADES = [
 
 
 // Hierarquia exata por altura da câmera: longe continentes, médio países, perto cidades.
-function aplicarNivelTexto(viewer: Cesium.Viewer) {
+function aplicarNivelTexto(viewer: Cesium.Viewer, manchas?: Cesium.ImageryLayer | null) {
   const h = viewer.camera.positionCartographic.height;
   viewer.entities.values.forEach((e) => {
     if (e.id.startsWith("continente:")) e.show = h > 17_000_000;
     else if (e.id.startsWith("pais:")) e.show = h > 11_000_000 && h <= 17_000_000;
     else if (e.id.startsWith("cidade:")) e.show = h <= 11_000_000;
-    else if (e.id === "manchas-temperatura") e.show = h > 8_500_000; // zoom de rua: satélite limpo
   });
+  if (manchas) manchas.show = h > 8_500_000; // zoom de rua: satélite limpo
 }
 
 const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGlobeCanvas(props, ref) {
@@ -290,7 +292,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
   const [tentativa, setTentativa] = useState(0);
   const propsRef = useRef(props);
   const assinaturaRef = useRef("");
-  const materialCacheRef = useRef<{ canvas: HTMLCanvasElement; material: Cesium.ImageMaterialProperty } | null>(null);
+  const manchasLayerRef = useRef<Cesium.ImageryLayer | null>(null);
   propsRef.current = props;
 
   useImperativeHandle(ref, () => ({
@@ -335,16 +337,18 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       viewerRef.current = viewer;
       viewer.scene.renderError.addEventListener(() => { if (!cancelled) setGloboErro(true); });
       viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#050d13");
-      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#0b2a3d");
+      // Oceano visível mesmo se TODOS os tiles falharem: esfera nunca preta.
+      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#164e73");
       viewer.scene.globe.enableLighting = false; // basemap visível em qualquer horário (lighting apagava o lado noturno)
       // Atmosfera/brilho ciano estilo prévia (sem overlay 2D, sincronizado à câmera)
-      if (viewer.scene.skyAtmosphere) { viewer.scene.skyAtmosphere.show = true; viewer.scene.skyAtmosphere.hueShift = -0.02; viewer.scene.skyAtmosphere.saturationShift = 0.12; viewer.scene.skyAtmosphere.brightnessShift = 0.06; }
-      viewer.scene.globe.showGroundAtmosphere = true;
+      // Atmosfera desligada: apagava o planeta (Jon 31/12 "globo não aparece").
+      if (viewer.scene.skyAtmosphere) viewer.scene.skyAtmosphere.show = false;
+      viewer.scene.globe.showGroundAtmosphere = false;
       viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#030d1f");
       viewer.scene.fog.enabled = false;
       viewer.scene.globe.maximumScreenSpaceError = 1.5;
       viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
-      viewer.scene.postProcessStages.fxaa.enabled = true;
+      viewer.scene.postProcessStages.fxaa.enabled = false; // FXAA quebrava os tiles de imagem (planeta preto)
       // Self-healing do globo: watchdog de FPS — se travar/piscar, baixa qualidade sozinho e registra.
       let frames = 0; let inicioJanela = performance.now(); let degradou = false;
       viewer.scene.postRender.addEventListener(() => {
@@ -369,23 +373,40 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       // o serviço de imagens neste ambiente; Esri fica como referência histórica.
       // Continentes locais (NaturalEarthII do próprio Cesium): o globo nunca
       // fica uma esfera azul vazia, mesmo sem internet pros tiles externos.
+      const adicionarSatelite = () => {
+        if (cancelled || !viewer || viewer.isDestroyed()) return;
+        try {
+          const provedor = new Cesium.UrlTemplateImageryProvider({
+            url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            credit: "Esri, Maxar, Earthstar Geographics", maximumLevel: 17,
+          });
+          const satelite = viewer.imageryLayers.addImageryProvider(provedor);
+          satelite.brightness = 1.06; satelite.contrast = 1.08; satelite.saturation = 1.18;
+          let errosTile = 0;
+          (provedor as any).errorEvent?.addEventListener?.(() => {
+            // Tile falhando em sequência: esconde o satélite e a base local aparece.
+            if (++errosTile >= 6 && satelite.show) { satelite.show = false; aprenderErro("globo-tile-satelite-falhou → base local (self-healing)"); }
+          });
+        } catch {}
+      };
       void Cesium.TileMapServiceImageryProvider.fromUrl(
-        Cesium.buildModuleUrl("Assets/Textures/NaturalEarthII"),
+        "/cesium/Assets/Textures/NaturalEarthII",
       ).then((provider) => {
         if (!cancelled && viewer && !viewer.isDestroyed()) {
           const base = viewer.imageryLayers.addImageryProvider(provider);
           base.brightness = 1.25; base.contrast = 1.18; base.saturation = 1.35; base.gamma = 1.05;
-          // Terra realista (Esri World Imagery, tiles públicos) por cima da base local;
-          // se falhar/sem internet, NaturalEarthII continua visível.
-          try {
-            const satelite = viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
-              url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-              credit: "Esri, Maxar, Earthstar Geographics", maximumLevel: 17,
-            }));
-            satelite.brightness = 1.06; (satelite as any).errorEvent?.addEventListener?.(() => { satelite.show = false; aprenderErro("globo-tile-satelite-falhou → base local (self-healing)"); }); satelite.contrast = 1.08; satelite.saturation = 1.18; // realista, sem cor estourada
-          } catch {}
+          adicionarSatelite();
         }
-      }).catch(() => undefined);
+      }).catch(() => { aprenderErro("globo-base-local-falhou → só satélite"); adicionarSatelite(); });
+      // iOS: canvas criado fora da tela pode nascer com tamanho errado.
+      // Ao entrar na tela / girar o aparelho, força resize + render.
+      const observador = new IntersectionObserver(() => {
+        if (viewer && !viewer.isDestroyed()) { viewer.resize(); viewer.scene.requestRender(); }
+      }, { threshold: 0.05 });
+      if (containerRef.current) observador.observe(containerRef.current);
+      const aoGirar = () => { if (viewer && !viewer.isDestroyed()) viewer.resize(); };
+      window.addEventListener("orientationchange", aoGirar);
+      (viewer as any).__ruaLimpar = () => { observador.disconnect(); window.removeEventListener("orientationchange", aoGirar); };
       // Sem camada OSM: tiles brancos cortavam o globo e dessincronizavam a leitura. NaturalEarthII local é a base.
       const osm = viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({ url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", credit: "© OpenStreetMap contributors", maximumLevel: 18 }));
       osm.alpha = 0.92; osm.show = false;
@@ -486,7 +507,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
         });
       });
       viewer.camera.changedEventPercentage = 0.02;
-      viewer.camera.changed.addEventListener(() => { if (viewer && !viewer.isDestroyed()) aplicarNivelTexto(viewer); });
+      viewer.camera.changed.addEventListener(() => { if (viewer && !viewer.isDestroyed()) aplicarNivelTexto(viewer, manchasLayerRef.current); });
       setCesiumReady(true);
     }).catch((error: unknown) => {
       console.error("Falha ao inicializar Cesium:", error);
@@ -495,6 +516,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
 
     return () => {
       cancelled = true;
+      (viewer as any)?.__ruaLimpar?.();
       removeMoveEnd?.();
       clickHandler?.destroy();
       if (viewer && !viewer.isDestroyed()) viewer.destroy();
@@ -529,21 +551,24 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       label: { text: tempCidades[nome] != null && props.mostrarTemperatura !== false ? `${nome} ${tempCidades[nome].toFixed(1)}°C` : nome, font: nome === "Souto Soares" ? "bold 13px Rajdhani, Inter, sans-serif" : "600 12px Rajdhani, Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK.withAlpha(0.9), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, eyeOffset: new Cesium.Cartesian3(0, 0, -400_000), pixelOffset: new Cesium.Cartesian2(0, -14) },
     }));
 
+    if (manchasLayerRef.current) { viewer.imageryLayers.remove(manchasLayerRef.current, true); manchasLayerRef.current = null; }
     if ((props.weatherLayer === "heat" || props.weatherLayer === "cold") && props.mostrarTemperatura !== false) {
       // Manchas suaves/orgânicas: textura interpolada da grade fina 10°
       // (fallback grade 15° do servidor), material Cesium sincronizado.
       const fonte: PontoFino[] = gradeFina.length ? gradeFina : props.weatherPoints;
       const textura = texturaTemperatura(fonte);
+      // Manchas como CAMADA DE IMAGEM, não retângulo: o retângulo global
+      // renderizava preto e cobria o planeta (Jon 31/12 "globo não aparece").
       if (textura) {
-        viewer.entities.add({
-          id: "manchas-temperatura",
-          rectangle: {
-            coordinates: Cesium.Rectangle.fromDegrees(-180, -90, 180, 90),
-            material: (materialCacheRef.current?.canvas === textura ? materialCacheRef.current.material : (materialCacheRef.current = { canvas: textura, material: new Cesium.ImageMaterialProperty({ image: textura, transparent: true }) }).material),
-            granularity: Cesium.Math.toRadians(2),
-            height: 6_000,
-          },
-        });
+        void Cesium.SingleTileImageryProvider.fromUrl(textura.toDataURL("image/png"), {
+          rectangle: Cesium.Rectangle.fromDegrees(-180, -90, 180, 90),
+        }).then((provider) => {
+          if (viewer.isDestroyed()) return;
+          const camada = viewer.imageryLayers.addImageryProvider(provider);
+          camada.alpha = 0.62;
+          manchasLayerRef.current = camada;
+          aplicarNivelTexto(viewer, camada);
+        }).catch(() => undefined);
       }
       // Picos exatos (°C real do ponto da grade), espaçados pra não poluir
       const ordenados = [...fonte].sort((a, b) => props.weatherLayer === "heat" ? b.temperatureC - a.temperatureC : a.temperatureC - b.temperatureC);
@@ -688,7 +713,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
         });
       });
     }
-    aplicarNivelTexto(viewer);
+    aplicarNivelTexto(viewer, manchasLayerRef.current);
     viewer.entities.resumeEvents();
   }, [cesiumReady, gradeFina, props.eventsEnabled, props.hazards, props.posts, props.vulnerabilityCountries, props.vulnerabilityLayer, props.weatherLayer, props.weatherPoints, props.windArcs, props.feedMarkers, props.mostrarTemperatura, props.mostrarGuerra, props.mostrarLocais, tempCidades]);
 
@@ -773,7 +798,9 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
             positions: cb(() => {
               const deslize = ((tempo() * velVento) % 24 + 24) % 24;
               const lng = base + dirVento * deslize;
-              return Cesium.Cartesian3.fromDegreesArray([lng, lat, lng + dirVento * 7, lat], undefined, 40_000);
+              // fromDegreesArrayHeights: o 3º arg de fromDegreesArray é "result",
+              // passar altura ali corrompia a cena e o planeta sumia (31/12).
+              return Cesium.Cartesian3.fromDegreesArrayHeights([lng, lat, 40_000, lng + dirVento * 7, lat, 40_000]);
             }) as never,
             width: 3, arcType: Cesium.ArcType.GEODESIC,
             material: new Cesium.PolylineArrowMaterialProperty(
