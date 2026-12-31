@@ -81,6 +81,8 @@ interface Props {
   vulnerabilityLayer: VulnerabilityLayer | null;
   ensoEnabled: boolean;
   ensoPhase?: "el_nino_signal" | "la_nina_signal" | "neutral";
+  ensoAnomalyC?: number; // ONI real NOAA CPC (mensal) — intensidade da animação
+  reduzirMovimento?: boolean; // acessibilidade: congela a animação ENSO
   initialFocus: { lat: number; lng: number };
   initialAltitude: number;
   onPointClick: (point: GlobalWeatherPoint) => void;
@@ -507,7 +509,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     if (!viewer || !Cesium || viewer.isDestroyed()) return;
     // Anti-flicker (Jon 30/12: globo piscando): relógio/telemetria re-renderiza o pai a cada 1s;
     // se os dados do globo não mudaram, NÃO reconstruir entidades (removeAll = piscar).
-    const assinatura = JSON.stringify([cesiumReady, gradeFina.length, gradeFina[0]?.temperatureC, props.weatherLayer, props.weatherPoints.length, props.weatherPoints[0]?.temperatureC, props.windArcs.length, props.windArcs[0]?.speed, props.hazards?.events.length, props.hazards?.updatedAt, props.posts.length, props.feedMarkers?.length, props.feedMarkers?.[0]?.id, props.eventsEnabled, props.ensoEnabled, props.ensoPhase, props.vulnerabilityLayer, props.vulnerabilityCountries.length, props.mostrarTemperatura, props.mostrarGuerra, props.mostrarLocais, Object.keys(tempCidades).length]);
+    const assinatura = JSON.stringify([cesiumReady, gradeFina.length, gradeFina[0]?.temperatureC, props.weatherLayer, props.weatherPoints.length, props.weatherPoints[0]?.temperatureC, props.windArcs.length, props.windArcs[0]?.speed, props.hazards?.events.length, props.hazards?.updatedAt, props.posts.length, props.feedMarkers?.length, props.feedMarkers?.[0]?.id, props.eventsEnabled, props.vulnerabilityLayer, props.vulnerabilityCountries.length, props.mostrarTemperatura, props.mostrarGuerra, props.mostrarLocais, Object.keys(tempCidades).length]);
     if (assinatura === assinaturaRef.current && viewer.entities.values.length > 0) return;
     assinaturaRef.current = assinatura;
     viewer.entities.suspendEvents();
@@ -610,18 +612,8 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       });
     });
 
-    if (props.ensoEnabled) {
-      const ensoColor = props.ensoPhase === "el_nino_signal" ? "#f2a653" : props.ensoPhase === "la_nina_signal" ? "#4da6dc" : "#b4bec1";
-      viewer.entities.add({
-        polygon: {
-          hierarchy: Cesium.Cartesian3.fromDegreesArray([-170, -5, -120, -5, -120, 5, -170, 5]),
-          material: Cesium.Color.fromCssColorString(ensoColor).withAlpha(0.16),
-          outline: true,
-          outlineColor: Cesium.Color.fromCssColorString(ensoColor).withAlpha(0.72),
-          height: 18_000,
-        },
-      });
-    }
+    // ENSO animado vive em DataSource próprio (efeito abaixo) — fora do rebuild
+    // de entidades, pra pulsar sem flicker e sem tocar em manchas/rótulos/feed.
 
     props.hazards?.cones.forEach((cone) => {
       const ring = cone.rings[0];
@@ -698,7 +690,140 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     }
     aplicarNivelTexto(viewer);
     viewer.entities.resumeEvents();
-  }, [cesiumReady, gradeFina, props.eventsEnabled, props.ensoEnabled, props.ensoPhase, props.hazards, props.posts, props.vulnerabilityCountries, props.vulnerabilityLayer, props.weatherLayer, props.weatherPoints, props.windArcs, props.feedMarkers, props.mostrarTemperatura, props.mostrarGuerra, props.mostrarLocais, tempCidades]);
+  }, [cesiumReady, gradeFina, props.eventsEnabled, props.hazards, props.posts, props.vulnerabilityCountries, props.vulnerabilityLayer, props.weatherLayer, props.weatherPoints, props.windArcs, props.feedMarkers, props.mostrarTemperatura, props.mostrarGuerra, props.mostrarLocais, tempCidades]);
+
+  // ── ENSO animado (estilo NASA, desenho próprio) ──────────────────────────
+  // Faixa equatorial do Pacífico pulsante: El Niño laranja/amarelo/vermelho
+  // (água quente empurrada pra leste), La Niña azul frio (ressurgência forte),
+  // neutro teal discreto. Intensidade vem do ONI REAL (/api/enso, NOAA CPC
+  // mensal); vento/ressurgência/partículas são esquema ilustrativo do
+  // mecanismo, NÃO previsão nem dado ao vivo. DataSource separado +
+  // CallbackProperty: anima sem reconstruir entidades (anti-flicker) e sem
+  // tocar em manchas, rótulos, toque ou feed. Reduzir movimento congela.
+  const ensoDsRef = useRef<Cesium.CustomDataSource | null>(null);
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const Cesium = cesiumRef.current;
+    if (!cesiumReady || !viewer || !Cesium || viewer.isDestroyed()) return;
+    if (ensoDsRef.current) { viewer.dataSources.remove(ensoDsRef.current, true); ensoDsRef.current = null; }
+    if (!props.ensoEnabled || !props.ensoPhase) return;
+    const fase = props.ensoPhase;
+    const oni = props.ensoAnomalyC ?? (fase === "el_nino_signal" ? 1 : fase === "la_nina_signal" ? -1 : 0);
+    const forca = Math.min(1, Math.abs(oni) / 2.5); // 0..1 pela magnitude do ONI
+    const parado = props.reduzirMovimento || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const t0 = performance.now();
+    const tempo = () => (parado ? 0 : (performance.now() - t0) / 1000);
+    const ds = new Cesium.CustomDataSource("enso-animado");
+    ensoDsRef.current = ds;
+    void viewer.dataSources.add(ds);
+    const cb = (fn: () => unknown) => new Cesium.CallbackProperty(fn as never, false);
+    // Cor da faixa por longitude: leste (perto da América do Sul) mais quente
+    // no El Niño; La Niña fria em toda a faixa, mais intensa no leste.
+    const corFaixa = (lngCentro: number, pulso: number) => {
+      const leste = (lngCentro + 180) / 105; // 0 oeste → 1 leste (-75°)
+      if (fase === "el_nino_signal") {
+        const quente = Math.min(1, leste * (0.45 + forca * 0.75));
+        const r = 255, g = Math.round(215 - quente * 175), b = Math.round(60 - quente * 45);
+        return new Cesium.Color(r / 255, g / 255, b / 255, 0.22 + forca * 0.3 + pulso * 0.12);
+      }
+      if (fase === "la_nina_signal") {
+        const frio = Math.min(1, 0.35 + leste * (0.3 + forca * 0.55));
+        return new Cesium.Color(0.1, 0.45 - frio * 0.2, 0.95, 0.2 + forca * 0.28 + pulso * 0.1);
+      }
+      return new Cesium.Color(0.25, 0.75, 0.7, 0.08 + pulso * 0.03);
+    };
+    // 14 segmentos da faixa equatorial (-180° a -75°, lat -6°..6°), pulso viajando
+    for (let i = 0; i < 14; i++) {
+      const lng0 = -180 + i * 7.5, lng1 = lng0 + 7.5, centro = lng0 + 3.75;
+      ds.entities.add({
+        id: `enso-faixa:${i}`,
+        polygon: {
+          hierarchy: Cesium.Cartesian3.fromDegreesArray([lng0, -6, lng1, -6, lng1, 6, lng0, 6]),
+          material: new Cesium.ColorMaterialProperty(cb(() => corFaixa(centro, 0.5 + 0.5 * Math.sin(tempo() * 1.6 - i * 0.55)))),
+          height: 14_000,
+        },
+      });
+    }
+    // Contorno da região Niño 3.4 oficial (170°W–120°W, 5°N–5°S)
+    ds.entities.add({
+      id: "enso-nino34",
+      polyline: {
+        positions: Cesium.Cartesian3.fromDegreesArray([-170, -5, -120, -5, -120, 5, -170, 5, -170, -5]),
+        width: 2, arcType: Cesium.ArcType.GEODESIC,
+        material: new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.WHITE.withAlpha(0.75), dashLength: 14 }),
+      },
+      position: Cesium.Cartesian3.fromDegrees(-145, 8.5, 30_000),
+      label: {
+        text: `Niño 3.4 · ONI ${oni >= 0 ? "+" : ""}${oni.toFixed(2)}°C`,
+        font: "bold 12px Inter, sans-serif", fillColor: Cesium.Color.WHITE,
+        outlineColor: Cesium.Color.BLACK, outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+        distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 16_000_000),
+      },
+    });
+    // Vento empurrando a água: setas deslizando. El Niño = alísios fracos,
+    // fluxo pra leste; La Niña = alísios fortes pra oeste; neutro oeste lento.
+    const dirVento = fase === "el_nino_signal" ? 1 : -1;
+    const velVento = fase === "neutral" ? 2.2 : 2.2 + forca * 3.4;
+    [-3.5, 0, 3.5].forEach((lat, fila) => {
+      for (let k = 0; k < 4; k++) {
+        const base = -172 + k * 24 + fila * 7;
+        ds.entities.add({
+          id: `enso-vento:${fila}:${k}`,
+          polyline: {
+            positions: cb(() => {
+              const deslize = ((tempo() * velVento) % 24 + 24) % 24;
+              const lng = base + dirVento * deslize;
+              return Cesium.Cartesian3.fromDegreesArray([lng, lat, lng + dirVento * 7, lat], undefined, 40_000);
+            }) as never,
+            width: 3, arcType: Cesium.ArcType.GEODESIC,
+            material: new Cesium.PolylineArrowMaterialProperty(
+              Cesium.Color.fromCssColorString(fase === "el_nino_signal" ? "#ffd166" : "#a5f3fc").withAlpha(0.85)),
+          },
+        });
+      }
+    });
+    // Frio subindo (ressurgência) perto da costa da América do Sul: pontos
+    // azuis subindo e pulsando — forte na La Niña, fraco no El Niño.
+    const forcaRessurgencia = fase === "la_nina_signal" ? 0.5 + forca * 0.5 : fase === "neutral" ? 0.45 : 0.18;
+    for (let i = 0; i < 16; i++) {
+      const lng = -88 + (i % 4) * 3.2, lat = -4.5 + Math.floor(i / 4) * 3, faseI = i * 0.9;
+      ds.entities.add({
+        id: `enso-ressurgencia:${i}`,
+        position: cb(() => Cesium.Cartesian3.fromDegrees(lng, lat, 20_000 + (parado ? 60_000 : ((tempo() * 45_000 + faseI * 30_000) % 160_000)))) as never,
+        point: {
+          pixelSize: cb(() => 5 + 4 * forcaRessurgencia * (0.5 + 0.5 * Math.sin(tempo() * 2.4 + faseI))) as never,
+          color: cb(() => new Cesium.Color(0.35, 0.75, 1, (0.35 + 0.55 * forcaRessurgencia) * (0.6 + 0.4 * Math.sin(tempo() * 2.4 + faseI)))) as never,
+          outlineColor: Cesium.Color.WHITE.withAlpha(0.7), outlineWidth: 1,
+        },
+      });
+    }
+    // Partículas douradas / atmosfera viva sobre a faixa, derivando com o vento
+    let semente = 42;
+    const aleatorio = () => { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; };
+    for (let i = 0; i < 54; i++) {
+      const lngBase = -178 + aleatorio() * 100, lat = -7 + aleatorio() * 14;
+      const alt = 90_000 + aleatorio() * 220_000, faseI = aleatorio() * Math.PI * 2, vel = 1.2 + aleatorio() * 2.2;
+      ds.entities.add({
+        id: `enso-particula:${i}`,
+        position: cb(() => {
+          const deriva = ((tempo() * vel * dirVento) % 100 + 100) % 100;
+          const lng = -178 + ((lngBase + 178 + deriva) % 100);
+          return Cesium.Cartesian3.fromDegrees(lng, lat + Math.sin(tempo() * 0.7 + faseI) * 0.6, alt);
+        }) as never,
+        point: {
+          pixelSize: cb(() => 2.5 + 2 * (0.5 + 0.5 * Math.sin(tempo() * 3 + faseI))) as never,
+          color: cb(() => Cesium.Color.fromCssColorString(fase === "la_nina_signal" ? "#bae6fd" : "#fbbf24")
+            .withAlpha(0.35 + 0.5 * (0.5 + 0.5 * Math.sin(tempo() * 3 + faseI)))) as never,
+        },
+      });
+    }
+    return () => {
+      if (!viewer.isDestroyed() && ensoDsRef.current === ds) {
+        viewer.dataSources.remove(ds, true);
+        ensoDsRef.current = null;
+      }
+    };
+  }, [cesiumReady, props.ensoEnabled, props.ensoPhase, props.ensoAnomalyC, props.reduzirMovimento]);
 
   return (
     <div className="cesium-globe-wrap">

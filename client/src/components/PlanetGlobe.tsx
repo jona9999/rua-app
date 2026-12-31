@@ -16,6 +16,7 @@ import StreetViewPanel from "@/components/StreetViewPanel";
 import FluxoElementos, { type MarinePointClient } from "@/components/FluxoElementos";
 import { useQuery } from "@tanstack/react-query";
 import GraficoSeletor from "@/components/GraficoSeletor";
+import { lerA11y } from "@/components/AcessibilidadeTutorial";
 import { atualizadoAs, dataHoraLocal, horaLocal, rotuloFuso, useTempo } from "@/lib/tempo";
 import type { WeatherData } from "@/components/WeatherAlert";
 import type { FeedItem } from "@/components/FeedItemCard";
@@ -560,6 +561,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
         <span>MARCAÇÕES:</span><button aria-pressed={statsNerd} className={statsNerd?"ativa":""} onClick={()=>{const v=!statsNerd;setStatsNerd(v);localStorage.setItem("rua-stats-nerd",v?"1":"0");}}>Estatísticas pra nerds</button>
         <button onClick={() => salvarCamadas({ temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true })}>Todas</button>
         <button onClick={() => salvarCamadas({ temperatura: false, desastres: false, guerra: false, locais: false, feed: false, clima: false, politica: false })}>Nenhuma</button>
+        <button aria-pressed={ensoEnabled} className={ensoEnabled ? "ativa" : ""} onClick={() => setEnsoEnabled((v) => !v)}>El Niño / La Niña</button>
         {([["temperatura", "Temperatura"], ["desastres", "Desastres"], ["guerra", "Risco de guerra"], ["locais", "Locais (continentes/países/cidades)"], ["feed", "Feed/denúncias"], ["clima", "Clima"], ["politica", "Política"]] as const).map(([id, rotulo]) => (
           <button key={id} aria-pressed={camadas[id]} className={camadas[id] ? "ativa" : ""} onClick={() => salvarCamadas({ ...camadas, [id]: !camadas[id] })}>{rotulo}</button>
         ))}
@@ -688,6 +690,8 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
             vulnerabilityLayer={vulnerabilityLayer}
             ensoEnabled={ensoEnabled}
             ensoPhase={enso?.phase}
+            ensoAnomalyC={enso?.anomalyC}
+            reduzirMovimento={lerA11y().reduzirMovimento}
             initialFocus={focus}
             initialAltitude={altitude}
             onPointClick={(point) => {
@@ -758,7 +762,8 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
           <b>{enso.phase === "el_nino_signal" ? "El Niño" : enso.phase === "la_nina_signal" ? "La Niña" : "Pacífico neutro"}{enso.intensidade && enso.phase !== "neutral" ? ` ${enso.intensidade}` : ""}</b>
           <span>Índice ONI (Niño 3.4): {enso.anomalyC >= 0 ? "+" : ""}{enso.anomalyC.toFixed(2)}°C · período {enso.period} · ciclo atual desde {enso.cicloDesde ?? enso.period}</span>
           {enso.transicao && <span>{enso.transicao}</span>}
-          <small>Fonte oficial: NOAA Climate Prediction Center (ONI/ERSST), atualização mensal — não é tempo real. A troca de ciclo só acontece quando o índice oficial cruza ±0,5°C, nunca por previsão. Região destacada no globo: Pacífico equatorial (170°W–120°W).</small>
+          <span>{enso.phase === "el_nino_signal" ? "A faixa laranja/vermelha pulsante no Pacífico é a água quente empurrada pra leste (perto da América do Sul); as setas mostram o vento enfraquecido e o frio subindo fica fraco." : enso.phase === "la_nina_signal" ? "A faixa azul pulsante no Pacífico é a água fria subindo forte perto da América do Sul, com o vento empurrando a água quente pra oeste." : "A faixa discreta no Pacífico mostra o oceano perto do normal, sem El Niño nem La Niña."}</span>
+          <small>Animação ilustrativa do mecanismo, intensidade pelo ONI real — não é previsão nem imagem de satélite ao vivo. Fonte oficial: NOAA Climate Prediction Center (ONI/ERSST), atualização mensal — não é tempo real. A troca de ciclo só acontece quando o índice oficial cruza ±0,5°C, nunca por previsão. Região destacada no globo: Pacífico equatorial (170°W–120°W).</small>
         </section>
       )}
       <details className="planet-legend-wrap"><summary>Legenda e fontes</summary><div className="planet-legend">
