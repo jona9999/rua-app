@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { Globe2, MapPin, Plus, Users, ChevronLeft, Trash2, BadgeCheck, Bell, TriangleAlert, Cog, CloudSun } from "lucide-react";
 import BottomNav from "@/components/BottomNav";
+import SaudeHospitais from "@/components/SaudeHospitais";
 
 type Comunidade = {
   id: string; nome: string; descricao?: string; cidade?: string; dono?: string;
@@ -142,6 +143,7 @@ export default function Comunidades() {
           )}
           {lista.length === 0 && <p className="com-vazio">Nenhuma comunidade ainda. Cria a primeira!</p>}
           {lista.map(card)}
+          <SaudeHospitais />
         </>
       )}
 

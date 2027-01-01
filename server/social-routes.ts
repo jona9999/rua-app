@@ -197,6 +197,16 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
         midia?.url ?? null, midia?.tipo ?? null, altText ?? null,
         moderacao.sensivel ? 1 : 0, moderacao.status, moderacao.motivos.join("; ") || null, comunidade_id);
     const pub = publicacaoJson(db().prepare(`${SELECT_PUB} WHERE p.id = ?`).get(id));
+    // Menções @usuario geram notificação (sem avisar a si mesmo)
+    try {
+      const handles = [...new Set((texto.match(/@([a-zA-Z0-9_.]{2,30})/g) ?? []).map((h: string) => h.slice(1).toLowerCase()))];
+      for (const h of handles) {
+        const alvo = db().prepare("SELECT id FROM users WHERE lower(handle)=? OR lower(username)=?").get(h, h) as any;
+        if (alvo && alvo.id !== usuario.id)
+          db().prepare("INSERT INTO notificacoes (id, user_id, tipo, texto, link) VALUES (?, ?, 'mencao', ?, '/feed')")
+            .run(randomUUID(), alvo.id, `@${usuario.username} mencionou você numa publicação`);
+      }
+    } catch {}
     if (moderacao.status === "aprovado" || moderacao.status === "restrito") emitir("nova_publicacao", pub);
     return res.status(201).json({
       ...pub,
@@ -313,6 +323,121 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     res.json({ ok: true, orgao, encaminhamentos: total, status: "encaminhada ao órgão" });
   });
 
+  // ── Saúde: faltas por hospital/UBS registradas pela comunidade ──
+  // Sem dado inventado: só entra o que usuário logado registrar. Sem nome de paciente.
+  const faltaJson = (r: any, userId: string) => ({
+    id: r.id, hospital: r.hospital, cidade: r.cidade, tipo: r.tipo, item: r.item,
+    descricao: r.descricao, gravidade: r.gravidade, status: r.status,
+    autor: r.username, meu: r.user_id === userId, createdAt: r.created_at, resolvidaAt: r.resolvida_at,
+  });
+  app.get("/api/saude-faltas", exigirLogin, (req: any, res: Response) => {
+    const cidade = String(req.query.cidade ?? "").trim().slice(0, 80);
+    const rows = (cidade
+      ? db().prepare("SELECT f.*, u.username FROM saude_faltas f JOIN users u ON u.id=f.user_id WHERE lower(f.cidade)=lower(?) ORDER BY f.status='resolvida', f.created_at DESC LIMIT 200").all(cidade)
+      : db().prepare("SELECT f.*, u.username FROM saude_faltas f JOIN users u ON u.id=f.user_id ORDER BY f.status='resolvida', f.created_at DESC LIMIT 200").all()) as any[];
+    res.json(rows.map((r) => faltaJson(r, req.usuario.id)));
+  });
+  app.post("/api/saude-faltas", exigirLogin, rateLimit(20, 60 * 60 * 1000), (req: any, res: Response) => {
+    const hospital = String(req.body?.hospital ?? "").trim();
+    const cidade = String(req.body?.cidade ?? "").trim();
+    const tipo = String(req.body?.tipo ?? "");
+    const item = String(req.body?.item ?? "").trim();
+    const descricao = String(req.body?.descricao ?? "").trim();
+    const gravidade = ["baixa", "media", "alta", "critica"].includes(req.body?.gravidade) ? req.body.gravidade : "media";
+    if (hospital.length < 3 || hospital.length > 120) return res.status(400).json({ error: "Nome do hospital/UBS: 3 a 120 caracteres" });
+    if (cidade.length < 2 || cidade.length > 80) return res.status(400).json({ error: "Cidade obrigatória" });
+    if (!["medicamento", "equipamento", "infraestrutura", "outro"].includes(tipo)) return res.status(400).json({ error: "Tipo: medicamento, equipamento, infraestrutura ou outro" });
+    if (item.length < 2 || item.length > 160) return res.status(400).json({ error: "O que está faltando: 2 a 160 caracteres" });
+    if (descricao.length > 800) return res.status(400).json({ error: "Descrição muito longa (máx. 800)" });
+    const id = randomUUID();
+    db().prepare("INSERT INTO saude_faltas (id, user_id, hospital, cidade, tipo, item, descricao, gravidade) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(id, req.usuario.id, hospital, cidade, tipo, item, descricao || null, gravidade);
+    const row = db().prepare("SELECT f.*, u.username FROM saude_faltas f JOIN users u ON u.id=f.user_id WHERE f.id=?").get(id) as any;
+    return res.status(201).json(faltaJson(row, req.usuario.id));
+  });
+  app.patch("/api/saude-faltas/:id", exigirLogin, rateLimit(30, 60 * 60 * 1000), (req: any, res: Response) => {
+    const row = db().prepare("SELECT * FROM saude_faltas WHERE id=?").get(req.params.id) as any;
+    if (!row) return res.status(404).json({ error: "Registro não encontrado" });
+    if (row.user_id !== req.usuario.id && !req.usuario.isAdmin) return res.status(403).json({ error: "Só quem registrou (ou admin) marca como resolvido" });
+    const resolvida = req.body?.status !== "aberta";
+    db().prepare("UPDATE saude_faltas SET status=?, resolvida_at=? WHERE id=?")
+      .run(resolvida ? "resolvida" : "aberta", resolvida ? new Date().toISOString() : null, req.params.id);
+    res.json({ ok: true, status: resolvida ? "resolvida" : "aberta" });
+  });
+
+  // ── Rede social: seguir, bloquear, busca, notificações, salvos, stories ──
+  const usuarioPorHandle = (h: string) => db().prepare("SELECT id, username, handle, avatar_url, cidade FROM users WHERE lower(handle)=lower(?) OR lower(username)=lower(?)").get(h, h) as any;
+  app.post("/api/seguir/:handle", exigirLogin, rateLimit(60, 60 * 60 * 1000), (req: any, res: Response) => {
+    const alvo = usuarioPorHandle(req.params.handle);
+    if (!alvo) return res.status(404).json({ error: "Usuário não encontrado" });
+    if (alvo.id === req.usuario.id) return res.status(400).json({ error: "Você não segue você mesmo" });
+    const ja = db().prepare("SELECT 1 FROM seguidores WHERE seguidor_id=? AND seguido_id=?").get(req.usuario.id, alvo.id);
+    if (ja) { db().prepare("DELETE FROM seguidores WHERE seguidor_id=? AND seguido_id=?").run(req.usuario.id, alvo.id); return res.json({ seguindo: false }); }
+    db().prepare("INSERT OR IGNORE INTO seguidores (seguidor_id, seguido_id) VALUES (?, ?)").run(req.usuario.id, alvo.id);
+    db().prepare("INSERT INTO notificacoes (id, user_id, tipo, texto, link) VALUES (?, ?, 'seguidor', ?, '/perfil')")
+      .run(randomUUID(), alvo.id, `@${req.usuario.username} começou a seguir você`);
+    return res.json({ seguindo: true });
+  });
+  app.post("/api/bloquear/:handle", exigirLogin, rateLimit(30, 60 * 60 * 1000), (req: any, res: Response) => {
+    const alvo = usuarioPorHandle(req.params.handle);
+    if (!alvo) return res.status(404).json({ error: "Usuário não encontrado" });
+    if (alvo.id === req.usuario.id) return res.status(400).json({ error: "Você não bloqueia você mesmo" });
+    const ja = db().prepare("SELECT 1 FROM bloqueios WHERE user_id=? AND bloqueado_id=?").get(req.usuario.id, alvo.id);
+    if (ja) { db().prepare("DELETE FROM bloqueios WHERE user_id=? AND bloqueado_id=?").run(req.usuario.id, alvo.id); return res.json({ bloqueado: false }); }
+    db().prepare("INSERT OR IGNORE INTO bloqueios (user_id, bloqueado_id) VALUES (?, ?)").run(req.usuario.id, alvo.id);
+    db().prepare("DELETE FROM seguidores WHERE (seguidor_id=? AND seguido_id=?) OR (seguidor_id=? AND seguido_id=?)").run(req.usuario.id, alvo.id, alvo.id, req.usuario.id);
+    return res.json({ bloqueado: true });
+  });
+  app.get("/api/busca", exigirLogin, (req: any, res: Response) => {
+    const q = String(req.query.q ?? "").trim().slice(0, 60);
+    if (q.length < 2) return res.json({ pessoas: [], comunidades: [], publicacoes: [] });
+    const like = `%${q.replace(/^[@#]/, "")}%`;
+    const pessoas = (db().prepare(`SELECT u.username, u.handle, u.avatar_url, u.cidade,
+      EXISTS(SELECT 1 FROM seguidores s WHERE s.seguidor_id=? AND s.seguido_id=u.id) AS seguindo,
+      EXISTS(SELECT 1 FROM bloqueios b WHERE b.user_id=? AND b.bloqueado_id=u.id) AS bloqueado,
+      (SELECT COUNT(*) FROM seguidores s2 WHERE s2.seguido_id=u.id) AS seguidores
+      FROM users u WHERE u.username LIKE ? OR u.handle LIKE ? ORDER BY seguidores DESC LIMIT 20`)
+      .all(req.usuario.id, req.usuario.id, like, like) as any[])
+      .map((r) => ({ username: r.username, handle: r.handle, avatarUrl: r.avatar_url, cidade: r.cidade, seguindo: !!r.seguindo, bloqueado: !!r.bloqueado, seguidores: r.seguidores }));
+    const comunidades = (db().prepare("SELECT id, nome, cidade, oficial FROM comunidades WHERE nome LIKE ? OR tags LIKE ? LIMIT 20").all(like, like) as any[])
+      .map((r) => ({ id: r.id, nome: r.nome, cidade: r.cidade, oficial: !!r.oficial }));
+    const publicacoes = (db().prepare(`${SELECT_PUB} WHERE p.status IN ('aprovado','restrito') AND p.texto LIKE ? ORDER BY p.created_at DESC LIMIT 20`).all(like) as any[]).map(publicacaoJson);
+    res.json({ pessoas, comunidades, publicacoes });
+  });
+  app.get("/api/notificacoes", exigirLogin, (req: any, res: Response) => {
+    const rows = db().prepare("SELECT * FROM notificacoes WHERE user_id=? ORDER BY created_at DESC LIMIT 50").all(req.usuario.id) as any[];
+    res.json({ naoLidas: rows.filter((r) => !r.lida).length, itens: rows.map((r) => ({ id: r.id, tipo: r.tipo, texto: r.texto, link: r.link, lida: !!r.lida, createdAt: r.created_at })) });
+  });
+  app.patch("/api/notificacoes/ler", exigirLogin, (req: any, res: Response) => {
+    db().prepare("UPDATE notificacoes SET lida=1 WHERE user_id=?").run(req.usuario.id);
+    res.json({ ok: true });
+  });
+  app.post("/api/salvos/:id", exigirLogin, (req: any, res: Response) => {
+    const pub = db().prepare("SELECT id FROM publicacoes WHERE id=?").get(req.params.id);
+    if (!pub) return res.status(404).json({ error: "Publicação não encontrada" });
+    const ja = db().prepare("SELECT 1 FROM salvos WHERE user_id=? AND publicacao_id=?").get(req.usuario.id, req.params.id);
+    if (ja) { db().prepare("DELETE FROM salvos WHERE user_id=? AND publicacao_id=?").run(req.usuario.id, req.params.id); return res.json({ salvo: false }); }
+    db().prepare("INSERT OR IGNORE INTO salvos (user_id, publicacao_id) VALUES (?, ?)").run(req.usuario.id, req.params.id);
+    return res.json({ salvo: true });
+  });
+  app.get("/api/salvos", exigirLogin, (req: any, res: Response) => {
+    const rows = db().prepare(`${SELECT_PUB} JOIN salvos s ON s.publicacao_id=p.id WHERE s.user_id=? ORDER BY s.created_at DESC LIMIT 50`).all(req.usuario.id) as any[];
+    res.json(rows.map(publicacaoJson));
+  });
+  app.get("/api/stories", exigirLogin, (_req: any, res: Response) => {
+    const rows = db().prepare(`SELECT st.id, st.texto, st.created_at, u.username, u.handle, u.avatar_url
+      FROM stories st JOIN users u ON u.id=st.user_id
+      WHERE st.created_at > datetime('now','-24 hours') ORDER BY st.created_at DESC LIMIT 50`).all() as any[];
+    res.json(rows.map((r) => ({ id: r.id, texto: r.texto, autor: r.username, handle: r.handle, avatarUrl: r.avatar_url, createdAt: r.created_at })));
+  });
+  app.post("/api/stories", exigirLogin, rateLimit(20, 60 * 60 * 1000), (req: any, res: Response) => {
+    const texto = String(req.body?.texto ?? "").trim().slice(0, 280);
+    if (texto.length < 2) return res.status(400).json({ error: "Escreve o status (até 280 caracteres)" });
+    const id = randomUUID();
+    db().prepare("INSERT INTO stories (id, user_id, texto) VALUES (?, ?, ?)").run(id, req.usuario.id, texto);
+    return res.status(201).json({ id, texto });
+  });
+
   app.get("/api/votos", exigirLogin, (_req, res) => {
     db().exec("CREATE TABLE IF NOT EXISTS votos_feed (item_id TEXT NOT NULL, username TEXT NOT NULL, valor INTEGER NOT NULL, PRIMARY KEY (item_id, username))");
     const rows = db().prepare("SELECT item_id, SUM(valor) AS total FROM votos_feed GROUP BY item_id").all() as any[];
@@ -376,8 +501,11 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
   // ── Bate-papo: conversas e grupos ──
   const membroDe = (id: string, username: string) => !!db().prepare("SELECT 1 FROM conversa_membros WHERE conversa_id = ? AND username = ?").get(id, username);
   app.get("/api/chat/conversas", exigirLogin, (req: any, res: Response) => {
-    const rows = db().prepare(`SELECT c.*, (SELECT texto FROM mensagens WHERE conversa_id = c.id ORDER BY created_at DESC LIMIT 1) AS ultima FROM conversas c JOIN conversa_membros m ON m.conversa_id = c.id WHERE m.username = ? ORDER BY c.created_at DESC`).all(req.usuario.username) as any[];
-    return res.json(rows.map((r) => ({ id: r.id, tipo: r.tipo, nome: r.nome, ultima: r.ultima, membros: (db().prepare("SELECT username FROM conversa_membros WHERE conversa_id = ?").all(r.id) as any[]).map((m) => m.username) })));
+    const rows = db().prepare(`SELECT c.*, (SELECT texto FROM mensagens WHERE conversa_id = c.id ORDER BY created_at DESC LIMIT 1) AS ultima,
+      (SELECT COUNT(*) FROM mensagens msg WHERE msg.conversa_id = c.id AND msg.autor <> ?
+        AND msg.created_at > COALESCE((SELECT lido_ate FROM chat_leituras WHERE conversa_id = c.id AND username = ?), '1970-01-01')) AS nao_lidas
+      FROM conversas c JOIN conversa_membros m ON m.conversa_id = c.id WHERE m.username = ? ORDER BY c.created_at DESC`).all(req.usuario.username, req.usuario.username, req.usuario.username) as any[];
+    return res.json(rows.map((r) => ({ id: r.id, tipo: r.tipo, nome: r.nome, ultima: r.ultima, naoLidas: r.nao_lidas ?? 0, membros: (db().prepare("SELECT username FROM conversa_membros WHERE conversa_id = ?").all(r.id) as any[]).map((m) => m.username) })));
   });
   app.post("/api/chat/conversas", exigirLogin, (req: any, res: Response) => {
     const { tipo, nome, membros } = req.body ?? {};
@@ -393,6 +521,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
   });
   app.get("/api/chat/conversas/:id/mensagens", exigirLogin, (req: any, res: Response) => {
     if (!membroDe(req.params.id, req.usuario.username)) return res.status(403).json({ error: "Você não está nesta conversa." });
+    try { db().prepare("INSERT INTO chat_leituras (conversa_id, username, lido_ate) VALUES (?, ?, datetime('now')) ON CONFLICT(conversa_id, username) DO UPDATE SET lido_ate = datetime('now')").run(req.params.id, req.usuario.username); } catch {}
     return res.json(db().prepare("SELECT id, autor, texto, created_at FROM mensagens WHERE conversa_id = ? ORDER BY created_at ASC LIMIT 200").all(req.params.id));
   });
   app.post("/api/chat/conversas/:id/mensagens", exigirLogin, rateLimit(120, 60 * 1000), (req: any, res: Response) => {

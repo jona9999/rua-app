@@ -12,6 +12,7 @@ import { BadgeCheck, Camera, Eye, LogOut, MapPin, Settings, ShieldAlert } from "
 import BottomNav from "@/components/BottomNav";
 import Configuracoes from "@/components/Configuracoes";
 import ApoiarCriador from "@/components/ApoiarCriador";
+import RedeSocial from "@/components/RedeSocial";
 import { arquivoParaBase64, useMe } from "@/lib/sessao";
 
 type Pub = {
@@ -164,7 +165,7 @@ export default function Perfil() {
       {me.isAdmin && (
         <section className="perfil-moderacao" aria-label="Fila de moderação">
           <h2>Moderação</h2>
-          {(moderacao?.fila ?? []).length === 0 && <p>Fila vazia. 🎉</p>}
+          {(moderacao?.fila ?? []).length === 0 && <p>Fila vazia.</p>}
           {(moderacao?.fila ?? []).map((pub) => (
             <article key={pub.id} className="perfil-pub">
               <p>{pub.texto}</p>
@@ -187,6 +188,7 @@ export default function Perfil() {
           comunidade e revisão humana. Nenhum filtro é perfeito — conteúdo sinalizado fica fora do público
           até ser revisado. Discorda de uma decisão? Fale com a moderação pelo perfil oficial.</p>
       </section>
+      <RedeSocial isAdmin={!!me.isAdmin} />
       <ApoiarCriador />
       <BottomNav />
     </main>

@@ -23,6 +23,7 @@ import { useGraficos } from "@/lib/graficos";
 import GraficoSeletor from "@/components/GraficoSeletor";
 import { Creditos } from "./Apresentacao";
 import ApoiarCriador from "@/components/ApoiarCriador";
+import CreditosEquipe from "@/components/CreditosEquipe";
 import { ChevronDown, GraduationCap, Globe2, Rss, Bot, Truck, ShieldAlert } from "lucide-react";
 
 const WHATSAPP_NUMBER = "5587999999999";
@@ -327,6 +328,7 @@ export default function Cadastro() {
           <Link href="/feed">Abrir o feed</Link>
           <Link href="/">Explorar o globo</Link>
         </p>
+        <CreditosEquipe />
         <ApoiarCriador />
         <Creditos />
       </section>

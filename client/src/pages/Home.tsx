@@ -17,6 +17,7 @@ import type { WeatherData } from "@/components/WeatherAlert";
 import { Button } from "@/components/ui/button";
 import CreatePostDialog from "@/components/CreatePostDialog";
 import BottomNav from "@/components/BottomNav";
+import CreditosEquipe from "@/components/CreditosEquipe";
 import PlanetGlobe, { type GlobalHazards, type GlobalVulnerabilityData, type GlobalWeatherGrid } from "@/components/PlanetGlobe";
 import { IncidentIcon } from "@/components/LiveGlobe";
 import { queryClient } from "@/lib/queryClient";
@@ -350,6 +351,7 @@ export default function Home() {
             <button className="jarvis-card" onClick={() => window.dispatchEvent(new CustomEvent("openJarvis"))}><div className="jarvis-orb"><span /></div><div><b>JARVIS</b><p>Assistente de segurança urbana</p></div><ChevronRight /></button>
           </aside>
         </div>
+        <CreditosEquipe />
       </main>
       <CreatePostDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
       <BottomNav />

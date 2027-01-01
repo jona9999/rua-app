@@ -19,6 +19,7 @@ const INSTAGRAM_RUA = "https://www.instagram.com/r.u.a.a.i/";
 
 import Configuracoes from "@/components/Configuracoes";
 import ApoiarCriador from "@/components/ApoiarCriador";
+import CreditosEquipe from "@/components/CreditosEquipe";
 
 export function Creditos({ compact = false }: { compact?: boolean }) {
   return (
@@ -102,6 +103,8 @@ export default function Apresentacao() {
         </div>
         <Creditos />
       </section>
+
+      <CreditosEquipe />
 
       {/* PROBLEMA */}
       <section className="apr-section" aria-labelledby="apr-problema">

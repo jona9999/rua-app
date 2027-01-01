@@ -9,7 +9,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import BottomNav from "@/components/BottomNav";
 
-interface Conversa { id: string; tipo: string; nome: string; membros: string[]; ultima: string | null }
+interface Conversa { id: string; tipo: string; nome: string; membros: string[]; ultima: string | null; naoLidas?: number }
 interface Mensagem { id: string; autor: string; texto: string; created_at: string }
 
 export default function BatePapo() {
@@ -32,7 +32,7 @@ export default function BatePapo() {
   const enviar = useMutation({ mutationFn: () => post(`/api/chat/conversas/${ativa}/mensagens`, { texto }), onSuccess: () => { setTexto(""); qc.invalidateQueries({ queryKey: [`/api/chat/conversas/${ativa}/mensagens`] }); }, onError: (e: Error) => setErro(e.message) });
   return (
     <main className="bp-wrap">
-      <h1>💬 Bate-papo</h1>
+      <h1>Bate-papo</h1>
       <p>Conversas e grupos além das comunidades. Precisa estar logado.</p>
       {isError && <p><a href="/cadastro">Entrar ou criar conta →</a></p>}
       {erro && <p role="alert">{erro}</p>}
@@ -48,7 +48,7 @@ export default function BatePapo() {
       <section className="bp-lista">
         {(conversas ?? []).map((c) => (
           <button key={c.id} className={ativa === c.id ? "ativa" : ""} onClick={() => setAtiva(c.id)}>
-            <b>{c.tipo === "grupo" ? "👥" : "💬"} {c.nome}</b><small>{c.membros.join(", ")}{c.ultima ? ` · ${c.ultima}` : ""}</small>
+            <b>{c.nome}{c.naoLidas ? ` (${c.naoLidas} não lida${c.naoLidas > 1 ? "s" : ""})` : ""}</b><small>{c.membros.join(", ")}{c.ultima ? ` · ${c.ultima}` : ""}</small>
           </button>
         ))}
         {!conversas?.length && !isError && <p>Nenhuma conversa ainda — cria um grupo ou chama alguém pelo @.</p>}

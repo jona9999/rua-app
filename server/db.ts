@@ -157,6 +157,36 @@ function initDb(): Database.Database {
       orgao TEXT NOT NULL, cidade TEXT, created_at DATETIME DEFAULT (datetime('now')),
       UNIQUE(publicacao_id, user_id, orgao)
     );
+    CREATE TABLE IF NOT EXISTS saude_faltas (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL, hospital TEXT NOT NULL, cidade TEXT NOT NULL,
+      tipo TEXT NOT NULL, item TEXT NOT NULL, descricao TEXT, gravidade TEXT DEFAULT 'media',
+      status TEXT DEFAULT 'aberta', created_at DATETIME DEFAULT (datetime('now')),
+      resolvida_at DATETIME
+    );
+    CREATE TABLE IF NOT EXISTS seguidores (
+      seguidor_id TEXT NOT NULL, seguido_id TEXT NOT NULL,
+      created_at DATETIME DEFAULT (datetime('now')), PRIMARY KEY (seguidor_id, seguido_id)
+    );
+    CREATE TABLE IF NOT EXISTS notificacoes (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL, tipo TEXT NOT NULL, texto TEXT NOT NULL,
+      link TEXT, lida INTEGER DEFAULT 0, created_at DATETIME DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS salvos (
+      user_id TEXT NOT NULL, publicacao_id TEXT NOT NULL,
+      created_at DATETIME DEFAULT (datetime('now')), PRIMARY KEY (user_id, publicacao_id)
+    );
+    CREATE TABLE IF NOT EXISTS bloqueios (
+      user_id TEXT NOT NULL, bloqueado_id TEXT NOT NULL,
+      created_at DATETIME DEFAULT (datetime('now')), PRIMARY KEY (user_id, bloqueado_id)
+    );
+    CREATE TABLE IF NOT EXISTS stories (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL, texto TEXT NOT NULL,
+      created_at DATETIME DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS chat_leituras (
+      conversa_id TEXT NOT NULL, username TEXT NOT NULL, lido_ate DATETIME,
+      PRIMARY KEY (conversa_id, username)
+    );
   `);
   const primeiroUser = "(SELECT id FROM users ORDER BY CASE WHEN lower(username)='jonqls' THEN 0 ELSE 1 END LIMIT 1)";
   type ColCfg = { aliases?: string[]; padrao?: string };
@@ -226,6 +256,7 @@ function initDb(): Database.Database {
         ["Souto Soares Alerta", "Alertas e problemas da cidade, direto de quem mora aqui.", "Souto Soares", "/comunidades/souto-soares.webp", "Notícias,Avisos,Cidade"],
         ["Robótica nas Escolas", "Robótica, programação e tecnologia pra estudantes e professores.", null, "/comunidades/robotica.webp", "Educação,Tecnologia,Alunos"],
         ["Clima da Bahia", "Clima, calor, chuva e desastres naturais na Bahia.", "Bahia", "/comunidades/clima-bahia.webp", "Clima,Previsão,Meio Ambiente"],
+        ["Saúde e Hospitais", "Faltas registradas pela comunidade: medicamento, equipamento e infraestrutura de cada hospital/UBS. Sem dado inventado — quem viu, registra.", "Souto Soares", null, "Saúde,Hospitais,Medicamentos"],
       ] as const) {
         const id = "oficial-" + nome.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
         ins.run(id, nome, desc, cid, dono.id, capa, tags); mem.run(id, dono.id);
