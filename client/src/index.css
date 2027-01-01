@@ -1702,3 +1702,22 @@ html.a11y-texto-simples body{letter-spacing:.01em;line-height:1.6}
 .planet-stage:fullscreen{background:#020c1b}
 .planet-stage:fullscreen .cesium-globe,.planet-stage:fullscreen canvas{height:100%!important}
 .ops-grid{grid-template-columns:1fr!important}
+
+/* Tela cheia iPhone + controles dentro do globo (Jon 01/01 18:38)
+   ERRO: .planet-stage>div{height:100%} fazia .globo-dentro cobrir o globo
+   inteiro e bloquear o toque; Safari iOS não aceita requestFullscreen em div. */
+.planet-stage > .globo-dentro{width:auto!important;height:auto!important;position:absolute;top:8px;right:8px;left:auto;bottom:auto;z-index:8;align-items:flex-end;pointer-events:none;max-width:min(78%,430px)}
+.globo-dentro button,.globo-dentro label{pointer-events:auto;touch-action:manipulation}
+.globo-dentro-marcacoes{justify-content:flex-end}
+.globo-sensibilidade{width:190px;max-width:100%}
+.globo-sensibilidade input{touch-action:pan-x;min-height:32px}
+.globo-estatisticas-head button{min-width:40px;min-height:40px}
+.planet-stage.globo-tela-cheia-css{position:fixed!important;inset:0!important;width:100dvw!important;height:100dvh!important;max-height:none!important;margin:0!important;border-radius:0!important;z-index:9999;background:#020c1b}
+.planet-stage:fullscreen{width:100%;height:100%!important;margin:0;border-radius:0;background:#020c1b}
+.planet-stage.globo-tela-cheia-css .cesium-globe,.planet-stage.globo-tela-cheia-css canvas{height:100%!important;width:100%!important}
+@media(max-width:760px){.globo-dentro button{min-height:42px;padding:6px 8px;font-size:11px}.globo-dentro-movimento button{width:44px;height:44px}.nasa-telemetria{max-width:52%}}
+
+.globo-dentro button{clip-path:none!important;min-height:36px!important;padding:4px 8px!important;font-size:11px!important}
+.globo-dentro-movimento button{width:40px!important;height:40px!important}
+.globo-sensibilidade{padding:4px 8px!important;font-size:11px!important}
+@media(max-width:760px){.nasa-telemetria{transform:scale(.68);max-width:46%}}

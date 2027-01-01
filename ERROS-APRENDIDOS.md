@@ -16,3 +16,7 @@
 - 11 erros de tipo pré-existentes corrigidos (tsc limpo): salvo possivelmente null, Set/Map spread sem downlevelIteration (usar Array.from), camera.changedEventPercentage (cast), req.params string|string[] (String()).
 - CI GitHub Actions `.github/workflows/qa.yml` roda qa+build a cada push (push do workflow pode exigir escopo workflow do token — se recusar, criar pela web do GitHub).
 - ML do globo aprende com snapshots da grade (rua-globo-ml-v1) e self-healing descarta dado inválido antes de aprender.
+
+## 01/01 tela cheia/controles dentro do globo
+- Safari iOS não aceita requestFullscreen em div → fallback CSS fixed 100dvh + tentar API nativa, Esc/X sai, resize Cesium.
+- `.planet-stage>div{height:100%}` fazia `.globo-dentro` cobrir o globo e bloquear toque → width/height auto, pointer-events none no container e auto nos botões, slider touch-action pan-x.

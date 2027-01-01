@@ -285,6 +285,28 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
   const [statsGlobo, setStatsGlobo] = useState(() => localStorage.getItem("rua-stats-globo-v1") !== "0"); // estatísticas dentro do globo liga/desliga (Jon 01/01)
   const alternarStatsGlobo = (v: boolean) => { setStatsGlobo(v); try { localStorage.setItem("rua-stats-globo-v1", v ? "1" : "0"); } catch { /* ok */ } };
   const [sensibilidade, setSensibilidade] = useState(() => Number(localStorage.getItem("rua-globo-sensibilidade") ?? 1) || 1);
+  const [telaCheia, setTelaCheia] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  // iPhone/Safari não aceita requestFullscreen em div: fallback CSS tela cheia (Jon 01/01)
+  const alternarTelaCheia = async () => {
+    const el = stageRef.current; if (!el) return;
+    if (telaCheia || document.fullscreenElement) {
+      setTelaCheia(false); document.body.style.overflow = "";
+      if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch { /* ok */ } }
+    } else {
+      setTelaCheia(true); document.body.style.overflow = "hidden";
+      try { await el.requestFullscreen?.(); } catch { /* fallback CSS já ativo */ }
+    }
+    setTimeout(() => window.dispatchEvent(new Event("resize")), 120);
+    setTimeout(() => window.dispatchEvent(new Event("resize")), 450);
+  };
+  useEffect(() => {
+    const aoMudar = () => { if (!document.fullscreenElement && telaCheia && !stageRef.current?.classList.contains("globo-tela-cheia-css")) setTelaCheia(false); window.dispatchEvent(new Event("resize")); };
+    const aoTecla = (e: KeyboardEvent) => { if (e.key === "Escape" && telaCheia) void alternarTelaCheia(); };
+    document.addEventListener("fullscreenchange", aoMudar); window.addEventListener("keydown", aoTecla);
+    return () => { document.removeEventListener("fullscreenchange", aoMudar); window.removeEventListener("keydown", aoTecla); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [telaCheia]);
   const [movimentoKm, setMovimentoKm] = useState(0);
   const focoAnterior = useRef<{ lat: number; lng: number } | null>(null);
   const [animDesastres, setAnimDesastres] = useState(() => localStorage.getItem("rua-anim-desastres") !== "0");
@@ -584,7 +606,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
         <button className="locate-button" onClick={locateUser}><LocateFixed /> Minha região</button>
         <button onClick={() => { setFocus({ lat: -12.09, lng: -41.64 }); setAltitude(1.05); globeRef.current?.pointOfView({ lat: -12.09, lng: -41.64, altitude: 1.05 }, 800); }}><RotateCcw /> Recentrar no Brasil</button>
         <GraficoSeletor />
-        <button onClick={() => { const el = document.querySelector(".planet-stage"); if (el && document.fullscreenElement) void document.exitFullscreen(); else void el?.requestFullscreen?.(); }}><Map /> Tela cheia</button>
+        <button aria-pressed={telaCheia} onClick={() => void alternarTelaCheia()}><Map /> {telaCheia ? "Sair da tela cheia" : "Tela cheia"}</button>
       </div>}
       {paineis.marcacoes && <div className="planet-camadas" role="group" aria-label="Marcações do globo">
         <span>MARCAÇÕES:</span><button aria-pressed={statsNerd} className={statsNerd?"ativa":""} onClick={()=>{const v=!statsNerd;setStatsNerd(v);localStorage.setItem("rua-stats-nerd",v?"1":"0");}}>Estatísticas pra nerds</button>
@@ -692,7 +714,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
           <div className="planet-escala" aria-label="Escala de temperatura: 35 graus laranja forte, 40 vermelho, 45 vermelho escuro"><span>-45°</span><i /><span>5°</span><i className="meio" /><span>25°</span><i className="quente" /><span>35° </span><i className="extremo" /><span>40° </span><span>45°+</span></div><small>Calor extremo em vermelho: 35°+ laranja forte · 40°+ vermelho vivo · 45°+ vermelho escuro</small>
         </div>
       )}
-      <div className={`planet-stage ${mapMode ? "street-view" : ""}`}>
+      <div ref={stageRef} className={`planet-stage ${mapMode ? "street-view" : ""} ${telaCheia ? "globo-tela-cheia-css" : ""}`}>
         {!mapMode && statsNerd && (
           <div className="nasa-telemetria" aria-label="Telemetria do globo">
             <div className="nasa-missao"><span className="nasa-dot" /> R.U.A. // MONITORAMENTO PLANETÁRIO <button className="nasa-fechar" aria-label="Fechar telemetria" title="Fechar (reabre em Marcações › Estatísticas pra nerds)" onClick={() => { setStatsNerd(false); localStorage.setItem("rua-stats-nerd", "0"); }}><X /></button></div>
@@ -746,10 +768,10 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
             </div>
             <div className="globo-dentro-movimento" role="group" aria-label="Botões de movimento do globo">
               <button aria-label="Mover globo para cima" onClick={() => { const lat = Math.min(80, focus.lat + 12 * sensibilidade); focusAt(lat, focus.lng); globeRef.current?.pointOfView({ lat, lng: focus.lng, altitude }, 500); }}>↑</button>
-              <button aria-label="Mover globo para esquerda" onClick={() => { const lng = focus.lng - 15 * sensibilidade; focusAt(focus.lat, lng); globeRef.current?.pointOfView({ lat: focus.lat, lng, altitude }, 500); }}>←</button>
-              <button aria-label="Mover globo para direita" onClick={() => { const lng = focus.lng + 15 * sensibilidade; focusAt(focus.lat, lng); globeRef.current?.pointOfView({ lat: focus.lat, lng, altitude }, 500); }}>→</button>
+              <button aria-label="Mover globo para esquerda" onClick={() => { const lng = ((focus.lng - 15 * sensibilidade + 540) % 360) - 180; focusAt(focus.lat, lng); globeRef.current?.pointOfView({ lat: focus.lat, lng, altitude }, 500); }}>←</button>
+              <button aria-label="Mover globo para direita" onClick={() => { const lng = ((focus.lng + 15 * sensibilidade + 540) % 360) - 180; focusAt(focus.lat, lng); globeRef.current?.pointOfView({ lat: focus.lat, lng, altitude }, 500); }}>→</button>
               <button aria-label="Mover globo para baixo" onClick={() => { const lat = Math.max(-80, focus.lat - 12 * sensibilidade); focusAt(lat, focus.lng); globeRef.current?.pointOfView({ lat, lng: focus.lng, altitude }, 500); }}>↓</button>
-              <button aria-label="Tela cheia do globo" onClick={() => { const el = document.querySelector(".planet-stage"); if (document.fullscreenElement) void document.exitFullscreen(); else void el?.requestFullscreen?.(); }}>⛶</button>
+              <button aria-label={telaCheia ? "Sair da tela cheia do globo" : "Tela cheia do globo"} aria-pressed={telaCheia} onClick={() => void alternarTelaCheia()}>{telaCheia ? "✕" : "⛶"}</button>
             </div>
             <label className="globo-sensibilidade">Sensibilidade {sensibilidade.toFixed(1)}x
               <input type="range" min={0.5} max={2} step={0.1} value={sensibilidade} aria-label="Sensibilidade do globo" onChange={(e) => { const v = Number(e.target.value); setSensibilidade(v); try { localStorage.setItem("rua-globo-sensibilidade", String(v)); } catch { /* ok */ } }} />
