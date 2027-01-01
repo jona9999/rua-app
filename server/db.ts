@@ -134,26 +134,13 @@ function initDb(): Database.Database {
     );
   `);
 
-  // QA 31/12: produção tinha tabelas com schema antigo (comunidades/publicacoes/orgaos
-  // dando 500 logado). Garantir TODAS as colunas, não só as novas.
-  const garantirColunas = (tabela: string, cols: [string, string][]) => {
-    const existentes = (instance.prepare(`PRAGMA table_info(${tabela})`).all() as any[]).map((c) => c.name);
-    for (const [nome, tipo] of cols)
-      if (existentes.length && !existentes.includes(nome))
-        try { instance.exec(`ALTER TABLE ${tabela} ADD COLUMN ${nome} ${tipo}`); } catch (e) { console.error(`[db] migração ${tabela}.${nome}`, e); }
-  };
-  garantirColunas("publicacoes", [
-    ["user_id", "TEXT"], ["texto", "TEXT"], ["categoria", "TEXT DEFAULT 'comunidade'"],
-    ["local", "TEXT"], ["lat", "REAL"], ["lng", "REAL"], ["midia_url", "TEXT"],
-    ["midia_tipo", "TEXT"], ["alt_text", "TEXT"], ["sensivel", "INTEGER DEFAULT 0"],
-    ["status", "TEXT DEFAULT 'aprovado'"], ["motivo", "TEXT"], ["likes", "INTEGER DEFAULT 0"],
-    ["validada", "INTEGER DEFAULT 0"], ["comunidade_id", "TEXT"],
-    ["created_at", "DATETIME DEFAULT (datetime('now'))"],
-  ]);
+  // 01/01: ALTER nao resolve tabela antiga com colunas NOT NULL diferentes
+  // nem created_at ausente (default nao-constante proibido em ADD COLUMN).
+  // Rebuild canonico preservando colunas comuns/aliases quando schema diverge.
   instance.exec(`
     CREATE TABLE IF NOT EXISTS comunidades (
       id TEXT PRIMARY KEY, nome TEXT NOT NULL, descricao TEXT, cidade TEXT,
-      dono_id TEXT NOT NULL, oficial INTEGER DEFAULT 0,
+      dono_id TEXT NOT NULL, oficial INTEGER DEFAULT 0, capa TEXT, tags TEXT,
       created_at DATETIME DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS comunidade_membros (
@@ -161,28 +148,79 @@ function initDb(): Database.Database {
       papel TEXT DEFAULT 'membro', created_at DATETIME DEFAULT (datetime('now')),
       PRIMARY KEY (comunidade_id, user_id)
     );
+    CREATE TABLE IF NOT EXISTS orgaos_cidade (
+      cidade TEXT NOT NULL, uf TEXT, orgao TEXT NOT NULL, email TEXT, site TEXT, fonte TEXT,
+      PRIMARY KEY (cidade, orgao)
+    );
+    CREATE TABLE IF NOT EXISTS encaminhamentos (
+      id TEXT PRIMARY KEY, publicacao_id TEXT NOT NULL, user_id TEXT NOT NULL,
+      orgao TEXT NOT NULL, cidade TEXT, created_at DATETIME DEFAULT (datetime('now')),
+      UNIQUE(publicacao_id, user_id, orgao)
+    );
   `);
-  garantirColunas("comunidades", [
-    ["nome", "TEXT"], ["descricao", "TEXT"], ["cidade", "TEXT"], ["dono_id", "TEXT"],
-    ["oficial", "INTEGER DEFAULT 0"], ["capa", "TEXT"], ["tags", "TEXT"],
-    ["created_at", "DATETIME DEFAULT (datetime('now'))"],
-  ]);
-  garantirColunas("comunidade_membros", [
-    ["comunidade_id", "TEXT"], ["user_id", "TEXT"], ["papel", "TEXT DEFAULT 'membro'"],
-    ["created_at", "DATETIME DEFAULT (datetime('now'))"],
-  ]);
+  const primeiroUser = "(SELECT id FROM users ORDER BY CASE WHEN lower(username)='jonqls' THEN 0 ELSE 1 END LIMIT 1)";
+  type ColCfg = { aliases?: string[]; padrao?: string };
+  const canonicas: Record<string, { ddl: string; cols: Record<string, ColCfg> }> = {
+    publicacoes: {
+      ddl: `id TEXT PRIMARY KEY, user_id TEXT NOT NULL, texto TEXT NOT NULL, categoria TEXT DEFAULT 'comunidade', local TEXT, lat REAL, lng REAL, midia_url TEXT, midia_tipo TEXT, alt_text TEXT, sensivel INTEGER DEFAULT 0, status TEXT DEFAULT 'aprovado', motivo TEXT, likes INTEGER DEFAULT 0, validada INTEGER DEFAULT 0, comunidade_id TEXT, created_at DATETIME DEFAULT (datetime('now'))`,
+      cols: { user_id: { aliases: ["autor_id","author_id"], padrao: primeiroUser }, texto: { aliases: ["conteudo","content","descricao"], padrao: "''" }, categoria: { padrao: "'comunidade'" }, status: { padrao: "'aprovado'" }, sensivel: { padrao: "0" }, likes: { padrao: "0" }, validada: { padrao: "0" } },
+    },
+    comunidades: {
+      ddl: `id TEXT PRIMARY KEY, nome TEXT NOT NULL, descricao TEXT, cidade TEXT, dono_id TEXT NOT NULL, oficial INTEGER DEFAULT 0, capa TEXT, tags TEXT, created_at DATETIME DEFAULT (datetime('now'))`,
+      cols: { nome: { aliases: ["titulo","name"], padrao: "'Comunidade'" }, descricao: { aliases: ["description"] }, cidade: { aliases: ["city"] }, dono_id: { aliases: ["dono","owner_id","criador_id"], padrao: primeiroUser }, oficial: { padrao: "0" } },
+    },
+    comunidade_membros: {
+      ddl: `comunidade_id TEXT NOT NULL, user_id TEXT NOT NULL, papel TEXT DEFAULT 'membro', created_at DATETIME DEFAULT (datetime('now')), PRIMARY KEY (comunidade_id, user_id)`,
+      cols: { comunidade_id: { aliases: ["comunidade"] }, user_id: { aliases: ["usuario_id","membro_id","membro"] }, papel: { padrao: "'membro'" } },
+    },
+    orgaos_cidade: {
+      ddl: `cidade TEXT NOT NULL, uf TEXT, orgao TEXT NOT NULL, email TEXT, site TEXT, fonte TEXT, PRIMARY KEY (cidade, orgao)`,
+      cols: { cidade: { aliases: ["city"], padrao: "'Souto Soares'" }, orgao: { aliases: ["nome","tipo"], padrao: "'secretaria'" } },
+    },
+    encaminhamentos: {
+      ddl: `id TEXT PRIMARY KEY, publicacao_id TEXT NOT NULL, user_id TEXT NOT NULL, orgao TEXT NOT NULL, cidade TEXT, created_at DATETIME DEFAULT (datetime('now')), UNIQUE(publicacao_id, user_id, orgao)`,
+      cols: { publicacao_id: { padrao: "''" }, user_id: { padrao: primeiroUser }, orgao: { aliases: ["destino"], padrao: "'secretaria'" } },
+    },
+  };
+  for (const [tabela, cfg] of Object.entries(canonicas)) {
+    try {
+      const info = instance.prepare(`PRAGMA table_info(${tabela})`).all() as any[];
+      if (!info.length) continue;
+      const nomes = info.map((c) => c.name);
+      const obrigatorias = cfg.ddl.split(",").map((x) => x.trim().split(/\s+/)[0]).filter((x) => /^[a-z_]+$/.test(x) && !["primary","unique"].includes(x));
+      const extraNotNull = info.some((c) => !obrigatorias.includes(c.name) && c.notnull && c.dflt_value == null && !c.pk);
+      if (!obrigatorias.some((c) => !nomes.includes(c)) && !extraNotNull) continue;
+      console.error(`[db] rebuild ${tabela}: colunas antigas=${nomes.join(",")}`);
+      const expr = (col: string) => {
+        if (col === "created_at") return nomes.includes(col) ? "COALESCE(created_at, datetime('now'))" : "datetime('now')";
+        const c = cfg.cols[col] ?? {};
+        const fontes = [col, ...(c.aliases ?? [])].filter((x) => nomes.includes(x));
+        const partes = [...fontes, ...(c.padrao ? [c.padrao] : [])];
+        if (!partes.length) return "NULL";
+        const e = partes.length === 1 ? partes[0] : `COALESCE(${partes.join(",")})`;
+        return col === "id" || col.endsWith("_id") ? `CAST(${e} AS TEXT)` : e;
+      };
+      instance.exec("BEGIN");
+      try {
+        instance.exec(`DROP TABLE IF EXISTS ${tabela}_nova; CREATE TABLE ${tabela}_nova (${cfg.ddl});`);
+        instance.exec(`INSERT OR IGNORE INTO ${tabela}_nova (${obrigatorias.join(",")}) SELECT ${obrigatorias.map(expr).join(",")} FROM ${tabela}`);
+        instance.exec(`DROP TABLE ${tabela}; ALTER TABLE ${tabela}_nova RENAME TO ${tabela}; COMMIT`);
+      } catch (e) { try { instance.exec("ROLLBACK"); } catch {} throw e; }
+    } catch (e) { console.error(`[db] rebuild ${tabela} falhou`, e); }
+  }
   try {
     const upd = instance.prepare("UPDATE comunidades SET capa=?, tags=? WHERE id=? AND (capa IS NULL OR capa='')");
     upd.run("/comunidades/souto-soares.webp", "Notícias,Avisos,Cidade", "oficial-souto-soares-alerta");
     upd.run("/comunidades/robotica.webp", "Educação,Tecnologia,Alunos", "oficial-robotica-nas-escolas");
     upd.run("/comunidades/clima-bahia.webp", "Clima,Previsão,Meio Ambiente", "oficial-clima-da-bahia");
   } catch {}
+  try { instance.exec(`UPDATE comunidades SET dono_id=${primeiroUser} WHERE dono_id NOT IN (SELECT id FROM users) AND ${primeiroUser} IS NOT NULL`); instance.exec(`UPDATE publicacoes SET user_id=${primeiroUser} WHERE user_id NOT IN (SELECT id FROM users) AND ${primeiroUser} IS NOT NULL`); } catch {}
   // Comunidades oficiais iniciais (vazias, membros reais contados) — só se tabela vazia e jonqls existir
   try {
     const total = (instance.prepare("SELECT COUNT(*) AS t FROM comunidades").get() as any).t;
     const dono = instance.prepare("SELECT id FROM users WHERE lower(username)='jonqls'").get() as any;
-    if (!total && dono) {
-      const ins = instance.prepare("INSERT INTO comunidades (id, nome, descricao, cidade, dono_id, oficial, capa, tags) VALUES (?, ?, ?, ?, ?, 1, ?, ?)");
+    if (dono) {
+      const ins = instance.prepare("INSERT OR IGNORE INTO comunidades (id, nome, descricao, cidade, dono_id, oficial, capa, tags) VALUES (?, ?, ?, ?, ?, 1, ?, ?)");
       const mem = instance.prepare("INSERT OR IGNORE INTO comunidade_membros (comunidade_id, user_id, papel) VALUES (?, ?, 'dono')");
       for (const [nome, desc, cid, capa, tags] of [
         ["Souto Soares Alerta", "Alertas e problemas da cidade, direto de quem mora aqui.", "Souto Soares", "/comunidades/souto-soares.webp", "Notícias,Avisos,Cidade"],
@@ -194,19 +232,6 @@ function initDb(): Database.Database {
       }
     }
   } catch {}
-  instance.exec(`
-    CREATE TABLE IF NOT EXISTS orgaos_cidade (
-      cidade TEXT NOT NULL, uf TEXT, orgao TEXT NOT NULL, email TEXT, site TEXT, fonte TEXT,
-      PRIMARY KEY (cidade, orgao)
-    );
-    CREATE TABLE IF NOT EXISTS encaminhamentos (
-      id TEXT PRIMARY KEY, publicacao_id TEXT NOT NULL, user_id TEXT NOT NULL,
-      orgao TEXT NOT NULL, cidade TEXT, created_at DATETIME DEFAULT (datetime('now')),
-      UNIQUE(publicacao_id, user_id, orgao)
-    );
-  `);
-  garantirColunas("orgaos_cidade", [["cidade", "TEXT"], ["uf", "TEXT"], ["orgao", "TEXT"], ["email", "TEXT"], ["site", "TEXT"], ["fonte", "TEXT"]]);
-  garantirColunas("encaminhamentos", [["publicacao_id", "TEXT"], ["user_id", "TEXT"], ["orgao", "TEXT"], ["cidade", "TEXT"], ["created_at", "DATETIME DEFAULT (datetime('now'))"]]);
   try {
     const ins = instance.prepare("INSERT OR IGNORE INTO orgaos_cidade (cidade, uf, orgao, email, site, fonte) VALUES (?, 'BA', ?, ?, ?, ?)");
     ins.run("Souto Soares", "secretaria", "gabinete@soutosoares.ba.gov.br", "https://www.soutosoares.ba.gov.br", "Diário Oficial do Município (soutosoares.ba.gov.br) — email do gabinete da Prefeitura; email direto da Secretaria de Infraestrutura não publicado");

@@ -6,11 +6,13 @@
  * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
  */
 import { useEffect, useState } from "react";
+import { useMe } from "@/lib/sessao";
 export default function ReportarBug() {
   const [texto, setTexto] = useState("");
   const [msg, setMsg] = useState("");
   const [bugs, setBugs] = useState<any[]>([]);
-  useEffect(() => { fetch("/api/bugs", { credentials: "include" }).then((r) => r.ok ? r.json() : []).then((d) => setBugs(Array.isArray(d) ? d : d.bugs ?? [])).catch(() => {}); }, []);
+  const { data: me } = useMe();
+  useEffect(() => { if (!me?.isAdmin) return; fetch("/api/bugs", { credentials: "include" }).then((r) => r.ok ? r.json() : []).then((d) => setBugs(Array.isArray(d) ? d : d.bugs ?? [])).catch(() => {}); }, [me?.isAdmin]);
   async function enviar() {
     const r = await fetch("/api/bugs", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ descricao: texto, pagina: "aba-reportar-bug" }) });
     setMsg(r.ok ? "Bug enviado. O agente de triagem cruza com os erros aprendidos e o Jon corrige." : "Não consegui enviar. Tenta de novo.");
