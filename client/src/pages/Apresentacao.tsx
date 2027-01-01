@@ -104,8 +104,6 @@ export default function Apresentacao() {
         <Creditos />
       </section>
 
-      <CreditosEquipe />
-
       {/* PROBLEMA */}
       <section className="apr-section" aria-labelledby="apr-problema">
         <p className="apr-eyebrow">O PROBLEMA</p>
@@ -486,6 +484,8 @@ export default function Apresentacao() {
         <p>© 2026 Jon (@jonqls) — criador da R.U.A. — Rede Urbana de Ação (@r.u.a.a.i). Todos os direitos reservados. Fontes de dados e bibliotecas de terceiros mantêm seus créditos (NOAA, GDACS, USGS, Open-Meteo, Esri, OpenStreetMap). Apresentação conceitual do projeto. Alertas oficiais de emergência: Defesa Civil 199 · Bombeiros 193 · SAMU 192.</p>
         <Creditos />
       </footer>
+
+      <CreditosEquipe />
 
       <BottomNav />
     </div>

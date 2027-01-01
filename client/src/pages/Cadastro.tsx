@@ -328,9 +328,9 @@ export default function Cadastro() {
           <Link href="/feed">Abrir o feed</Link>
           <Link href="/">Explorar o globo</Link>
         </p>
-        <CreditosEquipe />
         <ApoiarCriador />
         <Creditos />
+        <CreditosEquipe />
       </section>
     </div>
   );
