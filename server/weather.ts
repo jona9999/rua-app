@@ -30,6 +30,7 @@ export interface WeatherData {
   source: string;
   locationName: string;
   temperature: number;
+  apparentTemperature?: number;
   precipitation: number;
   windspeed: number;
   humidity: number;
@@ -50,6 +51,8 @@ export interface ForecastDay {
   weatherCode: number;
   description: string;
   temperatureMax: number | null;
+  temperatureMin?: number | null;
+  windMax?: number | null;
   precipitationSum: number;
   precipitationProbability: number;
   alertLevel: AlertLevel;
@@ -259,8 +262,8 @@ async function loadWeather(
   const url =
     `https://api.open-meteo.com/v1/forecast` +
     `?latitude=${lat}&longitude=${lng}` +
-    `&current=temperature_2m,precipitation,rain,weathercode,windspeed_10m,relativehumidity_2m` +
-    `&daily=precipitation_sum,weathercode,precipitation_probability_max,temperature_2m_max` +
+    `&current=temperature_2m,apparent_temperature,precipitation,rain,weathercode,windspeed_10m,relativehumidity_2m` +
+    `&daily=precipitation_sum,weathercode,precipitation_probability_max,temperature_2m_max,temperature_2m_min,wind_speed_10m_max` +
     `&forecast_days=4` +
     `&timezone=America%2FBahia`;
 
@@ -307,7 +310,7 @@ async function loadWeather(
         date,
         weatherCode: dCode,
         description: WMO_DESCRIPTIONS[dCode] ?? "Desconhecido",
-        temperatureMax: dTemperatureMax,
+        temperatureMax: dTemperatureMax, temperatureMin: daily.temperature_2m_min?.[i+1] ?? null, windMax: daily.wind_speed_10m_max?.[i+1] ?? null,
         precipitationSum: dPrecip,
         precipitationProbability: dProb,
         alertLevel: classifyForecastDay(dCode, dPrecip, dProb, dTemperatureMax),
@@ -326,7 +329,7 @@ async function loadWeather(
       longitude: lng,
       source: "Open-Meteo",
       locationName: city,
-      temperature,
+      temperature, apparentTemperature: cur.apparent_temperature ?? temperature,
       precipitation,
       windspeed,
       humidity,

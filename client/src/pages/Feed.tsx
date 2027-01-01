@@ -13,6 +13,7 @@ import {
   Users, Wrench, X,
 } from "lucide-react";
 import BottomNav from "@/components/BottomNav";
+import ClimaLocal from "@/components/ClimaLocalMuse";
 import type { FeedItem } from "@/components/FeedItemCard";
 import Configuracoes from "@/components/Configuracoes";
 import { useMemoria, type CategoriaFeed, type EscopoLocal } from "@/lib/memoria";
@@ -280,6 +281,7 @@ export default function Feed() {
         </button>
       </header>
 
+      {(aba==="clima"||aba==="tudo") && <ClimaLocal />}
       <nav className="fd-tabs" aria-label="Categorias do feed">
         {CATEGORIAS.map(({ id, rotulo, icon: Icon, classe }) => (
           <button

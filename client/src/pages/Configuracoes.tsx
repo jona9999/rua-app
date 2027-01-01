@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import Idioma from "@/components/Idioma";
 import { AcessibilidadeConfig } from "@/components/AcessibilidadeTutorial";
+import ClimaLocal, { BotaoMuse } from "@/components/ClimaLocalMuse";
 export default function Configuracoes() {
   const [me, setMe] = useState<any>(null);
   const [bio, setBio] = useState(""); const [cidade, setCidade] = useState(""); const [bairro, setBairro] = useState("");
@@ -44,9 +45,10 @@ export default function Configuracoes() {
       </section>
       <section><h2>Alertas no WhatsApp, Instagram e Facebook</h2>
         <p>Quer receber alerta da R.U.A. fora do app? Marque onde aceita receber (opt-in). <b>Honesto:</b> o envio automático só liga com conta oficial e API aprovada da Meta (WhatsApp Business/Instagram/Facebook) — sem isso, ninguém finge que mandou. Sua escolha fica salva neste aparelho e vale quando a conta oficial for aprovada.</p>
-        {["WhatsApp","Instagram","Facebook"].map((canal)=>(<label key={canal} style={{display:"block"}}><input type="checkbox" defaultChecked={localStorage.getItem(`rua-optin-${canal}`)==="1"} onChange={(e)=>localStorage.setItem(`rua-optin-${canal}`,e.target.checked?"1":"0")} /> Aceito alertas no {canal}</label>))}
+        {["WhatsApp","Instagram","Facebook"].map((canal)=>(<label key={canal} style={{display:"block"}}><input type="checkbox" defaultChecked={localStorage.getItem(`rua-optin-${canal}`)==="1"} onChange={(e)=>localStorage.setItem(`rua-optin-${canal}`,e.target.checked?"1":"0")} /> Aceito alertas de clima, desastres e risco no {canal} (com link da R.U.A.)</label>))}
         <p><a href="https://www.instagram.com/r.u.a.a.i" target="_blank" rel="noreferrer">Seguir @r.u.a.a.i no Instagram →</a> · Alertas oficiais continuam: Defesa Civil 199 · SAMU 192</p>
       </section>
+      <section><h2>Clima local e Muse</h2><ClimaLocal /><BotaoMuse /></section>
       <section><h2>Ajuda</h2><button onClick={() => window.dispatchEvent(new CustomEvent("openTutorial"))}>▶ Tutorial da R.U.A.</button><br /><a href="/reportar-bug">Reportar bug →</a><br /><a href="/apresentacao">Apresentação da R.U.A. →</a></section>
       {msg && <p>{msg}</p>}
       <a href="/feed">← Voltar pro feed</a>

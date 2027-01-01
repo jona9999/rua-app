@@ -100,7 +100,7 @@ function weatherForecastFeedItems(weather: WeatherData | null) {
       month: "long",
       timeZone: "America/Bahia",
     });
-    const maximum = day.temperatureMax == null ? "" : ` Máxima prevista: ${day.temperatureMax.toFixed(1)}°C.`;
+    const maximum = day.temperatureMax == null ? "" : ` Temperatura prevista: ${day.temperatureMin != null ? day.temperatureMin.toFixed(1)+"°C a " : "máxima "}${day.temperatureMax.toFixed(1)}°C${day.windMax != null ? `, vento até ${day.windMax.toFixed(0)} km/h` : ""}.`;
     const heatNote = day.heatSignal
       ? " Sinal heurístico de calor elevado (máxima prevista de pelo menos 37°C); não é classificação oficial de onda de calor."
       : "";
