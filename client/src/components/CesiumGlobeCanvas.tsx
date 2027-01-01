@@ -82,6 +82,7 @@ interface Props {
   vulnerabilityCountries: GlobalVulnerabilityCountry[];
   vulnerabilityLayer: VulnerabilityLayer | null;
   ensoEnabled: boolean;
+  animacaoDesastres?: boolean; // animação ilustrativa por tipo no local do evento real
   ensoPhase?: "el_nino_signal" | "la_nina_signal" | "neutral";
   ensoAnomalyC?: number; // ONI real NOAA CPC (mensal) — intensidade da animação
   reduzirMovimento?: boolean; // acessibilidade: congela a animação ENSO
@@ -851,6 +852,159 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       }
     };
   }, [cesiumReady, props.ensoEnabled, props.ensoPhase, props.ensoAnomalyC, props.reduzirMovimento]);
+
+
+  // ── Animação dos desastres no local exato (Jon 31/12) ───────────────────
+  // Cada evento REAL (GDACS/USGS/NHC) ganha animação ilustrativa do tipo:
+  // ciclone espiral girando, terremoto ondas sísmicas, tsunami onda avançando,
+  // enchente água subindo, incêndio chamas/fumaça, vulcão erupção, seca sol.
+  // NÃO é imagem ao vivo. DataSource próprio + CallbackProperty (anti-flicker,
+  // igual ENSO). Teto de 36 eventos mais graves animados p/ iPhone leve;
+  // os demais seguem com marcador estático. Reduzir movimento congela.
+  const desastreDsRef = useRef<Cesium.CustomDataSource | null>(null);
+  const hazardsAnimSig = props.eventsEnabled && props.animacaoDesastres !== false
+    ? [...(props.hazards?.events ?? [])].sort((a, b) => ({ Red: 0, Orange: 1, Yellow: 2, Green: 3 }[a.alertLevel] - { Red: 0, Orange: 1, Yellow: 2, Green: 3 }[b.alertLevel]) || +new Date(b.observedAt) - +new Date(a.observedAt)).slice(0, 36).map((e) => `${e.id}:${e.kind}:${e.latitude.toFixed(2)},${e.longitude.toFixed(2)}:${e.alertLevel}`).join("|")
+    : "";
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const Cesium = cesiumRef.current;
+    if (!cesiumReady || !viewer || !Cesium || viewer.isDestroyed()) return;
+    if (desastreDsRef.current) { viewer.dataSources.remove(desastreDsRef.current, true); desastreDsRef.current = null; }
+    if (!hazardsAnimSig) return;
+    const eventos = [...(props.hazards?.events ?? [])]
+      .sort((a, b) => ({ Red: 0, Orange: 1, Yellow: 2, Green: 3 }[a.alertLevel] - { Red: 0, Orange: 1, Yellow: 2, Green: 3 }[b.alertLevel]) || +new Date(b.observedAt) - +new Date(a.observedAt))
+      .slice(0, 36);
+    const parado = props.reduzirMovimento || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const t0 = performance.now();
+    const tempo = () => (parado ? 2.2 : (performance.now() - t0) / 1000);
+    const ds = new Cesium.CustomDataSource("desastres-animados");
+    desastreDsRef.current = ds;
+    void viewer.dataSources.add(ds);
+    const cb = (fn: () => unknown) => new Cesium.CallbackProperty(fn as never, false);
+    const dist = new Cesium.DistanceDisplayCondition(0, 18_000_000);
+    // desloca lat/lng por km (leste, norte) — aproximação local suficiente
+    const desloca = (lat: number, lng: number, lesteKm: number, norteKm: number): [number, number] => [
+      lat + norteKm / 111.32,
+      lng + lesteKm / (111.32 * Math.max(0.2, Math.cos((lat * Math.PI) / 180))),
+    ];
+    const cor = (hex: string, alfa: number) => Cesium.Color.fromCssColorString(hex).withAlpha(Math.max(0, Math.min(1, alfa)));
+
+    eventos.forEach((ev, idx) => {
+      const lat = ev.latitude, lng = ev.longitude;
+      const escala = ({ Red: 1.35, Orange: 1.1, Yellow: 0.85, Green: 0.65 } as const)[ev.alertLevel];
+      const fase = idx * 1.37;
+      const id = (sufixo: string) => `desastre-anim:${ev.id}:${sufixo}`;
+      // anel expansivo genérico (terremoto/tsunami/enchente/seca)
+      const anel = (n: number, raioMaxKm: number, hex: string, periodo: number, altura = 30_000) => {
+        // Círculo em polyline (não ellipse com eixo em callback: quebrava a cena)
+        for (let i = 0; i < n; i++) {
+          const defasagem = i / n;
+          ds.entities.add({
+            id: id(`anel${i}`),
+            polyline: {
+              positions: cb(() => {
+                const ciclo = (tempo() / periodo + defasagem + fase) % 1;
+                const raio = Math.max(18, ciclo * raioMaxKm * escala);
+                const pts: number[] = [];
+                for (let k = 0; k <= 36; k++) {
+                  const a = (k / 36) * Math.PI * 2;
+                  const [la, ln] = desloca(lat, lng, Math.cos(a) * raio, Math.sin(a) * raio);
+                  pts.push(ln, la, altura);
+                }
+                return Cesium.Cartesian3.fromDegreesArrayHeights(pts);
+              }) as never,
+              width: 4, arcType: Cesium.ArcType.GEODESIC,
+              material: new Cesium.PolylineGlowMaterialProperty({
+                color: cor(hex, 0.85), glowPower: 0.2 }),
+            },
+          });
+        }
+      };
+      const particulas = (n: number, hex: string, sobeM: number, raioKm: number, tamanho: number, derivaKm = 0, sufixo = "p") => {
+        for (let i = 0; i < n; i++) {
+          const ang = (i / n) * Math.PI * 2 + fase, f = (i * 0.618) % 1;
+          ds.entities.add({
+            id: id(`${sufixo}${i}`),
+            position: cb(() => {
+              const ciclo = (tempo() * 0.45 + f) % 1;
+              const [la, ln] = desloca(lat, lng, Math.cos(ang) * raioKm * escala * ciclo + derivaKm * ciclo, Math.sin(ang) * raioKm * escala * ciclo);
+              return Cesium.Cartesian3.fromDegrees(ln, la, 25_000 + ciclo * sobeM);
+            }) as never,
+            point: {
+              pixelSize: cb(() => tamanho * (0.6 + 0.7 * (1 - ((tempo() * 0.45 + f) % 1)))) as never,
+              color: cb(() => cor(hex, 0.85 * (1 - ((tempo() * 0.45 + f) % 1)))) as never,
+            },
+          });
+        }
+      };
+
+      if (ev.kind === "cyclone") {
+        // Espiral girando: 3 braços curvos + olho + anel de nuvens
+        for (let braco = 0; braco < 3; braco++) {
+          ds.entities.add({
+            id: id(`espiral${braco}`),
+            polyline: {
+              positions: cb(() => {
+                const giro = tempo() * 1.15 + braco * ((Math.PI * 2) / 3) + fase;
+                const pts: number[] = [];
+                for (let k = 0; k <= 14; k++) {
+                  const r = 28 + k * 26 * escala, a = giro + k * 0.34;
+                  const [la, ln] = desloca(lat, lng, Math.cos(a) * r, Math.sin(a) * r);
+                  pts.push(ln, la, 55_000 + k * 4_000);
+                }
+                return Cesium.Cartesian3.fromDegreesArrayHeights(pts);
+              }) as never,
+              width: 5, arcType: Cesium.ArcType.GEODESIC,
+              material: new Cesium.PolylineGlowMaterialProperty({ color: cor("#e0f2fe", 0.9), glowPower: 0.25 }),
+            },
+          });
+        }
+        particulas(10, "#bae6fd", 180_000, 300, 5);
+        ds.entities.add({ id: id("olho"), position: Cesium.Cartesian3.fromDegrees(lng, lat, 80_000),
+          point: { pixelSize: cb(() => 10 + 3 * Math.sin(tempo() * 3 + fase)) as never, color: cor("#ffffff", 0.95), outlineColor: cor("#0284c7", 1), outlineWidth: 3, distanceDisplayCondition: dist } });
+      } else if (ev.kind === "earthquake") {
+        anel(3, 620, "#fbbf24", 2.6);
+        ds.entities.add({ id: id("epicentro"), position: cb(() => {
+            const tremor = parado ? 0 : Math.sin(tempo() * 26 + fase) * 7;
+            const [la, ln] = desloca(lat, lng, tremor, Math.cos(tempo() * 23 + fase) * 7);
+            return Cesium.Cartesian3.fromDegrees(ln, la, 35_000);
+          }) as never,
+          point: { pixelSize: 13, color: cor("#f59e0b", 1), outlineColor: Cesium.Color.WHITE, outlineWidth: 3, distanceDisplayCondition: dist } });
+      } else if (ev.kind === "tsunami") {
+        // Frente de onda avançando: arcos concêntricos expandindo + espuma
+        anel(4, 780, "#38bdf8", 3.4, 22_000);
+        particulas(12, "#e0f2fe", 60_000, 420, 4.5);
+      } else if (ev.kind === "flood") {
+        anel(2, 330, "#2563eb", 3.8, 18_000);
+        ds.entities.add({ id: id("agua"), position: Cesium.Cartesian3.fromDegrees(lng, lat, 20_000),
+          ellipse: { semiMajorAxis: 190_000 * escala, semiMinorAxis: 150_000 * escala, height: 28_000,
+            material: new Cesium.ColorMaterialProperty(cb(() => cor("#1d4ed8", 0.3 + 0.16 * Math.sin(tempo() * 1.4 + fase)))),
+            outline: true, outlineColor: cor("#93c5fd", 0.9) } });
+        particulas(8, "#93c5fd", 90_000, 180, 4);
+      } else if (ev.kind === "wildfire") {
+        particulas(14, "#f97316", 260_000, 95, 8, 70, "chama"); // chamas
+        particulas(8, "#9ca3af", 520_000, 150, 10, 190, "fumaca"); // fumaça derivando
+        anel(1, 170, "#ef4444", 2.2, 16_000);
+      } else if (ev.kind === "volcano") {
+        particulas(16, "#ef4444", 620_000, 120, 7, 0, "lava"); // erupção/lava
+        particulas(9, "#6b7280", 900_000, 230, 11, 160, "cinza"); // cinza
+        anel(2, 260, "#b91c1c", 3, 20_000);
+      } else { // drought: sol pulsante + calor subindo
+        ds.entities.add({ id: id("sol"), position: Cesium.Cartesian3.fromDegrees(lng, lat, 120_000),
+          point: { pixelSize: cb(() => 16 + 6 * Math.sin(tempo() * 2 + fase)) as never, color: cor("#facc15", 0.95), outlineColor: cor("#f97316", 1), outlineWidth: 4, distanceDisplayCondition: dist } });
+        anel(2, 380, "#f59e0b", 4.2, 18_000);
+        particulas(8, "#fdba74", 300_000, 200, 4.5);
+      }
+    });
+    return () => {
+      if (!viewer.isDestroyed() && desastreDsRef.current === ds) {
+        viewer.dataSources.remove(ds, true);
+        desastreDsRef.current = null;
+      }
+    };
+    // hazardsAnimSig resume os eventos animados; sem mudança, não reconstrói
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cesiumReady, hazardsAnimSig, props.reduzirMovimento]);
 
   return (
     <div className="cesium-globe-wrap">

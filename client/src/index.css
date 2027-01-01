@@ -1656,3 +1656,12 @@ html.a11y-texto-simples body{letter-spacing:.01em;line-height:1.6}
   .planet-stage { order: 2; }
   .planet-monitor > *:not(.planet-monitor-header):not(.planet-stage) { order: 3; }
 }
+
+/* Dados do planeta fechar/abrir (Jon 31/12) */
+.planet-paineis-barra{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:10px 0}
+.planet-paineis-barra>span{font-family:"Share Tech Mono",monospace;font-size:11px;letter-spacing:.12em;opacity:.85}
+.planet-paineis-barra button{min-height:40px;padding:7px 12px;border-radius:999px;border:1px solid rgba(103,232,249,.35);background:rgba(4,18,38,.75);color:#9fc6da;font:600 13px Rajdhani,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.planet-paineis-barra button.ativa{background:rgba(8,145,178,.35);color:#e0faff;border-color:#22d3ee}
+.planet-paineis-barra button svg{width:14px;height:14px}
+.nasa-fechar{pointer-events:auto;margin-left:6px;background:transparent;border:1px solid rgba(103,232,249,.5);border-radius:6px;color:#d7f3ff;cursor:pointer;padding:2px 5px;vertical-align:-3px}
+.nasa-fechar svg{width:12px;height:12px}

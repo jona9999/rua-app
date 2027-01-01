@@ -6,7 +6,7 @@
  * Criado por Jon (@jonqls) — R.U.A. Rede Urbana de Ação.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Flame, LocateFixed, Map, MapPin, Minus, Pause, Play, Plus, RotateCcw, ShieldAlert, Wind, Waves, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, Flame, LocateFixed, Map, MapPin, Minus, Pause, Play, Plus, RotateCcw, ShieldAlert, Wind, Waves, X } from "lucide-react";
 import { CloudLightning, Snowflake, Thermometer } from "lucide-react";
 import type { Post } from "@shared/schema";
 import type { ClimateOutlook } from "@shared/climate-outlook";
@@ -272,6 +272,14 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
   const [ensoEnabled, setEnsoEnabled] = useState(true);
   const [eventsEnabled, setEventsEnabled] = useState(true);
   const [statsNerd, setStatsNerd] = useState(() => localStorage.getItem("rua-stats-nerd") !== "0"); // estatísticas pra nerds liga/desliga
+  // Painéis de dados do planeta: fechar/abrir cada um (ou todos), preferência salva (Jon 31/12)
+  type Painel = "controles" | "marcacoes" | "fluxo" | "desastres" | "picos";
+  const [paineis, setPaineis] = useState<Record<Painel, boolean>>(() => {
+    try { return { controles: true, marcacoes: true, fluxo: true, desastres: true, picos: true, ...JSON.parse(localStorage.getItem("rua-paineis-globo-v1") ?? "{}") }; }
+    catch { return { controles: true, marcacoes: true, fluxo: true, desastres: true, picos: true }; }
+  });
+  const salvarPaineis = (novo: Record<Painel, boolean>) => { setPaineis(novo); try { localStorage.setItem("rua-paineis-globo-v1", JSON.stringify(novo)); } catch { /* ok */ } };
+  const [animDesastres, setAnimDesastres] = useState(() => localStorage.getItem("rua-anim-desastres") !== "0");
   // Marcações do globo: Todas / Nenhuma / cada categoria, preferência salva no aparelho
   type Camada = "temperatura" | "desastres" | "guerra" | "locais" | "feed" | "clima" | "politica";
   const [camadas, setCamadas] = useState<Record<Camada, boolean>>(() => {
@@ -540,7 +548,15 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
         <div className="planet-live-state"><span>{grid ? `${grid.points.length} células globais` : "Carregando grade global"} · {hazards?.events.length ?? 0} eventos ativos</span><b>{grid ? formatGfsTime(grid.points[0]?.observedAt) : "—"}</b></div>
       </header>
 
-      <div className="planet-layer-controls" role="group" aria-label="Camadas do globo">
+      <div className="planet-paineis-barra" role="group" aria-label="Abrir e fechar dados do planeta">
+        <span>DADOS DO PLANETA</span>
+        <button onClick={() => salvarPaineis({ controles: false, marcacoes: false, fluxo: false, desastres: false, picos: false })}>Fechar todos</button>
+        <button onClick={() => salvarPaineis({ controles: true, marcacoes: true, fluxo: true, desastres: true, picos: true })}>Abrir todos</button>
+        {([["controles", "Controles"], ["marcacoes", "Marcações"], ["fluxo", "Fluxo"], ["desastres", "Desastres"], ["picos", "Picos"]] as const).map(([id, rotulo]) => (
+          <button key={id} aria-expanded={paineis[id]} className={paineis[id] ? "ativa" : ""} onClick={() => salvarPaineis({ ...paineis, [id]: !paineis[id] })}>{rotulo} {paineis[id] ? <ChevronUp /> : <ChevronDown />}</button>
+        ))}
+      </div>
+      {paineis.controles && <div className="planet-layer-controls" role="group" aria-label="Camadas do globo">
         <div className="planet-weather-modes" role="radiogroup" aria-label="Tipo de previsão no globo">
           <button role="radio" aria-checked={weatherLayer === "heat"} className={weatherLayer === "heat" ? "selected heat" : ""} onClick={() => { setWeatherLayer("heat"); setFluxoModo("calor"); }}><Flame /> Calor</button>
           <button role="radio" aria-checked={weatherLayer === "cold"} className={weatherLayer === "cold" ? "selected cold" : ""} onClick={() => { setWeatherLayer("cold"); setFluxoModo("frio"); }}><Snowflake /> Ar frio</button>
@@ -556,17 +572,18 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
         <button onClick={() => { setFocus({ lat: -12.09, lng: -41.64 }); setAltitude(1.05); globeRef.current?.pointOfView({ lat: -12.09, lng: -41.64, altitude: 1.05 }, 800); }}><RotateCcw /> Recentrar no Brasil</button>
         <GraficoSeletor />
         <button onClick={() => { const el = document.querySelector(".planet-stage"); if (el && document.fullscreenElement) void document.exitFullscreen(); else void el?.requestFullscreen?.(); }}><Map /> Tela cheia</button>
-      </div>
-      <div className="planet-camadas" role="group" aria-label="Marcações do globo">
+      </div>}
+      {paineis.marcacoes && <div className="planet-camadas" role="group" aria-label="Marcações do globo">
         <span>MARCAÇÕES:</span><button aria-pressed={statsNerd} className={statsNerd?"ativa":""} onClick={()=>{const v=!statsNerd;setStatsNerd(v);localStorage.setItem("rua-stats-nerd",v?"1":"0");}}>Estatísticas pra nerds</button>
+        <button aria-pressed={animDesastres} className={animDesastres ? "ativa" : ""} onClick={() => { const v = !animDesastres; setAnimDesastres(v); localStorage.setItem("rua-anim-desastres", v ? "1" : "0"); }}>Animação dos desastres</button>
         <button onClick={() => salvarCamadas({ temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true })}>Todas</button>
         <button onClick={() => salvarCamadas({ temperatura: false, desastres: false, guerra: false, locais: false, feed: false, clima: false, politica: false })}>Nenhuma</button>
         <button aria-pressed={ensoEnabled} className={ensoEnabled ? "ativa" : ""} onClick={() => setEnsoEnabled((v) => !v)}>El Niño / La Niña</button>
         {([["temperatura", "Temperatura"], ["desastres", "Desastres"], ["guerra", "Risco de guerra"], ["locais", "Locais (continentes/países/cidades)"], ["feed", "Feed/denúncias"], ["clima", "Clima"], ["politica", "Política"]] as const).map(([id, rotulo]) => (
           <button key={id} aria-pressed={camadas[id]} className={camadas[id] ? "ativa" : ""} onClick={() => salvarCamadas({ ...camadas, [id]: !camadas[id] })}>{rotulo}</button>
         ))}
-      </div>
-      {vulnerabilityLayer && (
+      </div>}
+      {paineis.controles && vulnerabilityLayer && (
         <div className="planet-vulnerability-controls" role="group" aria-label="Indicador de vulnerabilidade">
           {([["water", "Água"], ["food", "Alimentação"], ["poverty", "Pobreza"], ["infrastructure", "Energia"]] as const).map(([layer, label]) => (
             <button key={layer} className={vulnerabilityLayer === layer ? "selected" : ""} aria-pressed={vulnerabilityLayer === layer} onClick={() => { setVulnerabilityLayer(layer); setSelectedCountry(null); }}>{label}</button>
@@ -576,7 +593,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
       )}
       {geoError && <p className="planet-inline-error" role="status">{geoError}</p>}
 
-      <div className="planet-wind-timeline" role="group" aria-label="Linha do tempo da previsão de vento">
+      {paineis.fluxo && <div className="planet-wind-timeline" role="group" aria-label="Linha do tempo da previsão de vento">
         <div className="planet-wind-timeline-label"><Wind /><span>FLUXO DE VENTO</span><b>{windForecastStep === 0 ? "AGORA" : `D+${windForecastStep}`}</b></div>
         <div className="planet-wind-timeline-steps">
           {["Agora", "+24 h", "+48 h", "+72 h"].map((label, step) => (
@@ -593,11 +610,12 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
                 ? "Domos de calor aparente GFS · sinal de modelo, não classificação oficial de onda de calor"
                 : "GFS · grade 10° · partículas advectadas pelo vento do modelo · passo diário"}
         </span>
-      </div>
+      </div>}
 
-      <div className="planet-desastres" aria-live="polite">
+      {paineis.desastres && <div className="planet-desastres" aria-live="polite">
         <a className="planet-risco-link" href="/risco-guerras">Risco de guerras — ver zonas e notícias →</a>
         <div className="planet-picos-head"><b>Alertas de desastres naturais</b><span>{hazardsError ? "fontes oficiais indisponíveis agora" : hazards ? `${hazards.events.length} eventos ativos · ${hazards.sources.join(" · ")} · atualizado às ${horaLocal(hazards.updatedAt)} (${rotuloFuso()})` : "carregando eventos oficiais…"}</span></div>
+        <small>Animação ilustrativa no local exato de cada evento real (espiral do ciclone, ondas do terremoto/tsunami, água da enchente, chamas do incêndio, erupção do vulcão) — não é imagem ao vivo do desastre.</small>
         {hazardsError && <button className="planet-retry" onClick={onRetryHazards}>Tentar de novo</button>}
         <div className="planet-desastres-lista">
           {[...(hazards?.events ?? [])].sort((a,b)=>({Red:0,Orange:1,Yellow:2,Green:3}[a.alertLevel]-{Red:0,Orange:1,Yellow:2,Green:3}[b.alertLevel]) || +new Date(b.observedAt)-+new Date(a.observedAt)).slice(0, 8).map((ev) => (
@@ -611,8 +629,8 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
           {hazards && !hazards.events.length && <small>Nenhum evento ativo nas fontes oficiais agora.</small>}
         </div>
         {(hazards?.events.length ?? 0) > 8 && <a className="planet-risco-link" href="/feed">Ver todos os {hazards!.events.length} desastres no feed →</a>}
-      </div>
-      {(weatherLayer === "heat" || weatherLayer === "cold") && (
+      </div>}
+      {paineis.picos && (weatherLayer === "heat" || weatherLayer === "cold") && (
         <div className="planet-picos" aria-live="polite">
           <div className="planet-picos-head">
             <b>{weatherLayer === "heat" ? "Picos de calor agora" : "Picos de frio agora"}</b>
@@ -649,7 +667,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
       <div className={`planet-stage ${mapMode ? "street-view" : ""}`}>
         {!mapMode && statsNerd && (
           <div className="nasa-telemetria" aria-label="Telemetria do globo">
-            <div className="nasa-missao"><span className="nasa-dot" /> R.U.A. // MONITORAMENTO PLANETÁRIO</div>
+            <div className="nasa-missao"><span className="nasa-dot" /> R.U.A. // MONITORAMENTO PLANETÁRIO <button className="nasa-fechar" aria-label="Fechar telemetria" title="Fechar (reabre em Marcações › Estatísticas pra nerds)" onClick={() => { setStatsNerd(false); localStorage.setItem("rua-stats-nerd", "0"); }}><X /></button></div>
             <div className="nasa-grade">
               <span>UTC<b>{agora.toISOString().slice(11, 19)}</b></span>
               <span>LOCAL<b>{agora.toLocaleTimeString("pt-BR", { hour12: false })}</b></span>
@@ -689,6 +707,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
             vulnerabilityCountries={vulnerabilityMarkers}
             vulnerabilityLayer={vulnerabilityLayer}
             ensoEnabled={ensoEnabled}
+            animacaoDesastres={animDesastres}
             ensoPhase={enso?.phase}
             ensoAnomalyC={enso?.anomalyC}
             reduzirMovimento={lerA11y().reduzirMovimento}
