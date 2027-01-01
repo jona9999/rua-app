@@ -283,10 +283,10 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
   // Marcações do globo: Todas / Nenhuma / cada categoria, preferência salva no aparelho
   type Camada = "temperatura" | "desastres" | "guerra" | "locais" | "feed" | "clima" | "politica";
   const [camadas, setCamadas] = useState<Record<Camada, boolean>>(() => {
-    try { return { temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true, ...JSON.parse(localStorage.getItem("rua-camadas-globo-v1") ?? "{}") }; }
+    try { return { temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true, ...JSON.parse(localStorage.getItem("rua-camadas-globo-v2") ?? "{}") }; }
     catch { return { temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true }; }
   });
-  const salvarCamadas = (novo: Record<Camada, boolean>) => { setCamadas(novo); try { localStorage.setItem("rua-camadas-globo-v1", JSON.stringify(novo)); } catch { /* ok */ } };
+  const salvarCamadas = (novo: Record<Camada, boolean>) => { setCamadas(novo); try { localStorage.setItem("rua-camadas-globo-v2", JSON.stringify(novo)); } catch { /* ok */ } };
   const [selectedPoint, setSelectedPoint] = useState<GlobalWeatherPoint | null>(null);
   const nomePonto = useNomeLocal(selectedPoint?.latitude ?? null, selectedPoint?.longitude ?? null);
   const [localClicado, setLocalClicado] = useState<{ lat: number; lng: number } | null>(null);
@@ -613,13 +613,28 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
       </div>}
 
       {paineis.desastres && <div className="planet-desastres" aria-live="polite">
+        <div className="planet-picos-head"><b>Risco de guerra — toque pra ver no globo</b><span>zonas públicas monitoradas</span></div>
+        <div className="planet-desastres-lista">
+          {[["Ucrânia · guerra ativa",48.4,31.2],["Gaza · conflito ativo",31.4,34.4],["Sudão · guerra civil",15.6,32.5],["Mianmar · conflito interno",21.9,95.9],["Estreito de Taiwan · tensão",24.5,119.5],["Mar do Sul da China · tensão",16.5,112.5],["Cuba · tensão monitorada",21.5,-78.5]].map(([nome,lat,lng]:any)=>(
+            <button key={nome} className="desastre red" onClick={()=>{salvarCamadas({...camadas,guerra:true}); setLocalClicado({lat,lng}); focusAt(lat,lng); globeRef.current?.pointOfView({lat,lng,altitude:0.7},900); document.querySelector(".planet-stage")?.scrollIntoView({behavior:"smooth",block:"center"});}}>
+              <strong>✕ {nome}</strong><small>Toque: câmera voa pro local exato no globo</small>
+            </button>))}
+        </div>
+        <div className="planet-picos-head"><b>Infraestrutura — toque pra ver no globo</b><span>denúncias com localização</span></div>
+        <div className="planet-desastres-lista">
+          {feedMarkers.filter(m=>m.categoria==="infraestrutura").slice(0,8).map(m=>(
+            <button key={m.id} className="desastre yellow" onClick={()=>{setSelectedFeed(m); focusAt(m.lat,m.lng); globeRef.current?.pointOfView({lat:m.lat,lng:m.lng,altitude:0.5},900); document.querySelector(".planet-stage")?.scrollIntoView({behavior:"smooth",block:"center"});}}>
+              <strong>{m.titulo}</strong><small>{m.mensagem}</small><small>{m.local ?? ""} · {m.fonte}</small>
+            </button>))}
+          {!feedMarkers.some(m=>m.categoria==="infraestrutura") && <small>Nenhuma denúncia de infraestrutura com localização agora.</small>}
+        </div>
         <a className="planet-risco-link" href="/risco-guerras">Risco de guerras — ver zonas e notícias →</a>
         <div className="planet-picos-head"><b>Alertas de desastres naturais</b><span>{hazardsError ? "fontes oficiais indisponíveis agora" : hazards ? `${hazards.events.length} eventos ativos · ${hazards.sources.join(" · ")} · atualizado às ${horaLocal(hazards.updatedAt)} (${rotuloFuso()})` : "carregando eventos oficiais…"}</span></div>
         <small>Animação ilustrativa no local exato de cada evento real (espiral do ciclone, ondas do terremoto/tsunami, água da enchente, chamas do incêndio, erupção do vulcão) — não é imagem ao vivo do desastre.</small>
         {hazardsError && <button className="planet-retry" onClick={onRetryHazards}>Tentar de novo</button>}
         <div className="planet-desastres-lista">
           {[...(hazards?.events ?? [])].sort((a,b)=>({Red:0,Orange:1,Yellow:2,Green:3}[a.alertLevel]-{Red:0,Orange:1,Yellow:2,Green:3}[b.alertLevel]) || +new Date(b.observedAt)-+new Date(a.observedAt)).slice(0, 8).map((ev) => (
-            <button key={ev.id} className={`desastre ${ev.alertLevel.toLowerCase()}`} onClick={() => { setSelectedHazard(ev); setSelectedPoint(null); focusAt(ev.latitude, ev.longitude); globeRef.current?.pointOfView({ lat: ev.latitude, lng: ev.longitude, altitude: 0.7 }, 900); }}>
+            <button key={ev.id} className={`desastre ${ev.alertLevel.toLowerCase()}`} onClick={() => { setSelectedHazard(ev); setSelectedPoint(null); focusAt(ev.latitude, ev.longitude); globeRef.current?.pointOfView({ lat: ev.latitude, lng: ev.longitude, altitude: 0.7 }, 900); document.querySelector(".planet-stage")?.scrollIntoView({behavior:"smooth",block:"center"}); }}>
               <strong>{{ cyclone: "Ciclone", earthquake: "Terremoto", tsunami: "Tsunami/maremoto", flood: "Enchente", wildfire: "Incêndio", drought: "☀Seca", volcano: "Vulcão" }[ev.kind]} · alerta {{Red:"vermelho",Orange:"laranja",Yellow:"amarelo",Green:"verde"}[ev.alertLevel]}</strong>
               <small>{ev.name}{ev.country ? ` · ${ev.country}` : ""}</small>
               <small>{ev.severityText ?? ev.description}</small>

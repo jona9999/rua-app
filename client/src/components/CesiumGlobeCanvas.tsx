@@ -687,9 +687,9 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     if (props.mostrarGuerra !== false) zonasGuerra.forEach((z) => viewer.entities.add({
       id: `guerra:${z.nome}`, name: z.nome,
       position: Cesium.Cartesian3.fromDegrees(z.lng, z.lat, 30_000),
-      point: { pixelSize: 15, color: Cesium.Color.fromCssColorString("#dc2626"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
-      label: { text: `✕ ${z.nome.split(" ·")[0]}`, font: "bold 12px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#7f1d1d"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -20), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 12_000_000) },
-      ellipse: { semiMajorAxis: 650_000, semiMinorAxis: 650_000, height: 25_000, material: Cesium.Color.fromCssColorString("#dc2626").withAlpha(0.16), outline: true, outlineColor: Cesium.Color.fromCssColorString("#f87171") },
+      point: { pixelSize: 19, color: Cesium.Color.fromCssColorString("#dc2626"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
+      label: { text: `✕ ${z.nome.split(" ·")[0]}`, font: "bold 12px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#7f1d1d"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -22), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 30_000_000) },
+      ellipse: { semiMajorAxis: 650_000, semiMinorAxis: 650_000, height: 25_000, material: Cesium.Color.fromCssColorString("#dc2626").withAlpha(0.24), outline: true, outlineColor: Cesium.Color.fromCssColorString("#f87171") },
     }));
     const brics = [
       { nome: "BRICS · Brasil", lat: -15.8, lng: -47.9 }, { nome: "BRICS · Rússia", lat: 55.8, lng: 37.6 },
@@ -700,7 +700,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       id: `brics:${z.nome}`, name: z.nome,
       position: Cesium.Cartesian3.fromDegrees(z.lng, z.lat, 30_000),
       point: { pixelSize: 10, color: Cesium.Color.fromCssColorString("#fbbf24"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
-      label: { text: z.nome, font: "bold 11px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#78350f"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -18), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 8_500_000) },
+      label: { text: z.nome, font: "bold 11px Inter, sans-serif", fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.fromCssColorString("#78350f"), outlineWidth: 4, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -18), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 22_000_000) },
     }));
     if (props.vulnerabilityLayer) {
       props.vulnerabilityCountries.forEach((country) => {
