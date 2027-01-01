@@ -133,6 +133,8 @@ interface Props {
   climateOutlookLoading?: boolean;
   climateOutlookError?: boolean;
   onFocusChange: (location: { lat: number; lng: number }) => void;
+  // Estatísticas da home DENTRO do globo (Jon 01/01): overlay liga/desliga salvo
+  estatisticas?: { denunciasAtivas: number; riscoCritico: number; climaFoco: string; indiceRisco: number; totalDenuncias: number; previsao72h: string; ensoTexto: string };
 }
 
 export interface WindArc {
@@ -252,7 +254,7 @@ function oQueAcontece(pt: GlobalWeatherPoint) {
   return partes.join(" · ");
 }
 
-export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, hazardsError, onRetryHazards, vulnerabilities, enso, focusedWeather, climateOutlook, climateOutlookLoading, climateOutlookError, onFocusChange }: Props) {
+export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, hazardsError, onRetryHazards, vulnerabilities, enso, focusedWeather, climateOutlook, climateOutlookLoading, climateOutlookError, onFocusChange, estatisticas }: Props) {
   useTempo();
   const globeRef = useRef<CesiumGlobeHandle | null>(null);
   const [weatherLayer, setWeatherLayer] = useState<WeatherLayer>("heat");
@@ -279,6 +281,8 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
     catch { return { controles: true, marcacoes: true, fluxo: true, desastres: true, picos: true }; }
   });
   const salvarPaineis = (novo: Record<Painel, boolean>) => { setPaineis(novo); try { localStorage.setItem("rua-paineis-globo-v1", JSON.stringify(novo)); } catch { /* ok */ } };
+  const [statsGlobo, setStatsGlobo] = useState(() => localStorage.getItem("rua-stats-globo-v1") !== "0"); // estatísticas dentro do globo liga/desliga (Jon 01/01)
+  const alternarStatsGlobo = (v: boolean) => { setStatsGlobo(v); try { localStorage.setItem("rua-stats-globo-v1", v ? "1" : "0"); } catch { /* ok */ } };
   const [animDesastres, setAnimDesastres] = useState(() => localStorage.getItem("rua-anim-desastres") !== "0");
   // Marcações do globo: Todas / Nenhuma / cada categoria, preferência salva no aparelho
   type Camada = "temperatura" | "desastres" | "guerra" | "locais" | "feed" | "clima" | "politica";
@@ -552,6 +556,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
         <span>DADOS DO PLANETA</span>
         <button onClick={() => salvarPaineis({ controles: false, marcacoes: false, fluxo: false, desastres: false, picos: false })}>Fechar todos</button>
         <button onClick={() => salvarPaineis({ controles: true, marcacoes: true, fluxo: true, desastres: true, picos: true })}>Abrir todos</button>
+        <button aria-pressed={statsGlobo} className={statsGlobo ? "ativa" : ""} onClick={() => alternarStatsGlobo(!statsGlobo)}>Estatísticas no globo {statsGlobo ? <ChevronUp /> : <ChevronDown />}</button>
         {([["controles", "Controles"], ["marcacoes", "Marcações"], ["fluxo", "Fluxo"], ["desastres", "Desastres"], ["picos", "Picos"]] as const).map(([id, rotulo]) => (
           <button key={id} aria-expanded={paineis[id]} className={paineis[id] ? "ativa" : ""} onClick={() => salvarPaineis({ ...paineis, [id]: !paineis[id] })}>{rotulo} {paineis[id] ? <ChevronUp /> : <ChevronDown />}</button>
         ))}
@@ -697,6 +702,22 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
               <span>FONTE<b>GFS · NOAA · GDACS</b></span><span>ML ANOMALIAS<b>{mlGlobo.anomalias.length}</b></span><span>DADOS<b>{mlGlobo.qualidade.nota}% {mlGlobo.qualidade.rotulo}</b></span>
             </div>
             <div className="nasa-escala"><i /><small>{altitude > 1.67 ? "≈ 5.000 km" : altitude > 0.72 ? "≈ 2.000 km" : "≈ 500 km"}</small></div>
+          </div>
+        )}
+        {!mapMode && statsGlobo && estatisticas && (
+          <div className="globo-estatisticas" aria-label="Estatísticas da R.U.A. dentro do globo">
+            <div className="globo-estatisticas-head"><span>ESTATÍSTICAS · SINAIS DE RISCO</span><button aria-label="Tirar estatísticas do globo" title="Tirar do globo (recoloca em Dados do planeta › Estatísticas no globo)" onClick={() => alternarStatsGlobo(false)}><X /></button></div>
+            <div className="globo-estatisticas-grade">
+              <span>ATIVAS<b>{estatisticas.denunciasAtivas}</b></span>
+              <span>CRÍTICO<b className="critico">{estatisticas.riscoCritico}</b></span>
+              <span>CLIMA<b>{estatisticas.climaFoco}</b></span>
+              <span>ÍNDICE<b>{estatisticas.indiceRisco}</b></span>
+              <span>TOTAL<b>{estatisticas.totalDenuncias}</b></span>
+              <span>72H<b>{estatisticas.previsao72h}</b></span>
+              <span>ENSO<b>{estatisticas.ensoTexto}</b></span>
+              <span>EVENTOS<b>{hazards?.events.length ?? 0}</b></span>
+            </div>
+            <small>Leitura dos relatos recebidos — não é previsão oficial.</small>
           </div>
         )}
         {!mapMode && <div className="nasa-reticula" aria-hidden="true"><i className="tl" /><i className="tr" /><i className="bl" /><i className="br" /></div>}

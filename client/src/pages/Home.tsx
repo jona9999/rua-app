@@ -304,27 +304,20 @@ export default function Home() {
               climateOutlook={climateOutlook}
               climateOutlookLoading={climateOutlookLoading}
               climateOutlookError={climateOutlookError}
+              estatisticas={{
+                denunciasAtivas: incidents.length,
+                riscoCritico: critical.length,
+                climaFoco: weather?.temperature != null ? `${weather.temperature.toFixed(1)}°C` : "—",
+                indiceRisco: riskSignal,
+                totalDenuncias: allPosts.length,
+                previsao72h: weather?.forecast?.some((day) => day.heatSignal || day.alertLevel === "alto" || day.alertLevel === "critico") ? "SINAL ELEVADO" : weather?.forecast ? "MONITORANDO" : "LENDO",
+                ensoTexto: enso ? `${enso.anomalyC > 0 ? "+" : ""}${enso.anomalyC.toFixed(2)}°C · ${enso.period}` : "CARREGANDO",
+              }}
               onFocusChange={(nextFocus) => {
                 setFocus(nextFocus);
                 setFocusSelected(true);
               }}
             />
-            <div className="timeline-panel">
-              <div className="timeline-heading"><span>LINHA DO TEMPO DE RISCO</span><b>PRÓXIMAS 24H</b></div>
-              <div className="timeline"><div className="timeline-line" /><div className="timeline-point current"><i />AGORA</div><div className="timeline-point"><i />+3H</div><div className="timeline-point"><i />+6H</div><div className="timeline-point warning"><i />+12H</div><div className="timeline-point"><i />+24H</div></div>
-            </div>
-            <section className="risk-tool-panel">
-              <div className="risk-tool-heading"><div><span>RUA · FERRAMENTA DE TRIAGEM</span><h2>Sinais de risco observados</h2></div><span className="observed-badge">DADOS REAIS</span></div>
-              <div className="risk-tool-body">
-                <div className="risk-gauge"><div className="risk-gauge-ring" style={{ "--risk": `${Math.max(8, riskSignal)}%` } as React.CSSProperties}><b>{riskSignal}</b><span>índice</span></div><div><strong>{riskSignal >= 55 ? "Atenção necessária" : "Monitoramento normal"}</strong><p>Não é previsão oficial. É uma leitura dos relatos recebidos.</p></div></div>
-                <div className="risk-sources"><span><i className="source-live" /> Denúncias do RUA <b>{allPosts.length}</b></span><span><i className="source-weather" /> Previsão 72h <b>{weather?.forecast?.some((day) => day.heatSignal || day.alertLevel === "alto" || day.alertLevel === "critico") ? "SINAL ELEVADO" : weather?.forecast ? "MONITORANDO" : "LENDO"}</b></span><span><i className="source-pending" /> ENSO · NOAA CPC <b>{enso ? `${enso.anomalyC > 0 ? "+" : ""}${enso.anomalyC.toFixed(2)}°C · ${enso.period}` : "CARREGANDO"}</b></span></div>
-              </div>
-            </section>
-            <div className="stat-strip">
-              <div><Activity /><b>{incidents.length}</b><span>DENÚNCIAS ATIVAS</span></div>
-              <div><ShieldAlert /><b>{critical.length}</b><span>RISCO CRÍTICO</span></div>
-              <div><CloudRain /><b>{weather?.temperature != null ? `${weather.temperature.toFixed(1)}°C` : "—"}</b><span>CLIMA · FOCO GLOBAL</span></div>
-            </div>
           </div>
 
           <aside className="ops-right-column">

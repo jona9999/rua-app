@@ -1665,3 +1665,27 @@ html.a11y-texto-simples body{letter-spacing:.01em;line-height:1.6}
 .planet-paineis-barra button svg{width:14px;height:14px}
 .nasa-fechar{pointer-events:auto;margin-left:6px;background:transparent;border:1px solid rgba(103,232,249,.5);border-radius:6px;color:#d7f3ff;cursor:pointer;padding:2px 5px;vertical-align:-3px}
 .nasa-fechar svg{width:12px;height:12px}
+
+/* Estatísticas dentro do globo (Jon 01/01) + home organizada */
+.planet-stage > .globo-estatisticas { width:auto !important; height:auto !important; position:absolute; left:10px; bottom:10px; z-index:7; max-width:min(340px,calc(100% - 84px)); padding:9px 11px; color:#d7f3ff; background:rgba(3,13,31,.78); border:1px solid rgba(103,232,249,.45); border-left:3px solid #fb923c; backdrop-filter:blur(6px); font-family:"Share Tech Mono",monospace; pointer-events:none; }
+.globo-estatisticas-head{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.13em;color:#fdba74}
+.globo-estatisticas-head button{pointer-events:auto;margin-left:auto;background:transparent;border:1px solid rgba(103,232,249,.5);border-radius:6px;color:#d7f3ff;cursor:pointer;padding:2px 5px}
+.globo-estatisticas-head svg{width:12px;height:12px}
+.globo-estatisticas-grade{display:grid;grid-template-columns:repeat(4,auto);gap:6px 14px;margin-top:7px}
+.globo-estatisticas-grade span{font-size:8px;letter-spacing:.1em;color:#7dd3fc;display:flex;flex-direction:column}
+.globo-estatisticas-grade b{font-size:13px;color:#fff;font-weight:400}
+.globo-estatisticas-grade b.critico{color:#f87171}
+.globo-estatisticas small{display:block;margin-top:6px;font-size:8px;color:#8fb8c9}
+@media (max-width:760px){
+  .ops-main > .equipe{order:5} /* créditos por último também no celular */
+  .globo-estatisticas-grade{grid-template-columns:repeat(4,auto);gap:5px 9px}
+  .globo-estatisticas-grade b{font-size:11px}
+  .planet-stage > .globo-estatisticas{left:8px;bottom:8px;padding:7px 9px}
+}
+/* compacto celular */
+.planet-stage > .globo-estatisticas{max-width:calc(100% - 78px);width:300px}
+.globo-estatisticas-head{font-size:9px;white-space:nowrap}
+.globo-estatisticas-grade{grid-template-columns:repeat(4,1fr);gap:6px 8px}
+.globo-estatisticas-grade span{font-size:7px;letter-spacing:.05em}
+.globo-estatisticas-grade b{font-size:11px;word-break:break-word}
+.globo-estatisticas-grade b{font-size:10px;overflow-wrap:anywhere}
