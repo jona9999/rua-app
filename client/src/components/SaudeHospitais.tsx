@@ -123,10 +123,10 @@ export default function SaudeHospitais() {
       </div>
 
       {visiveis.length === 0 && <p className="saude-vazio">Nenhuma falta registrada ainda. Viu falta de remédio, equipamento ou problema no prédio? Registra acima.</p>}
-      {[...porHospital.entries()].map(([local, lista]) => (
+      {Array.from(porHospital.entries()).map(([local, lista]) => (
         <article key={local} className="saude-local">
           <h3>{local}</h3>
-          {lista.map((f) => (
+          {lista.map((f: Falta) => (
             <div key={f.id} className={f.status === "resolvida" ? "saude-falta resolvida" : "saude-falta"}>
               <b>{f.item}</b>
               <small>{TIPOS.find((t) => t.id === f.tipo)?.rotulo ?? f.tipo} · gravidade {f.gravidade} · @{f.autor} · {new Date(f.createdAt).toLocaleDateString("pt-BR")}{f.status === "resolvida" ? " · resolvida" : ""}</small>

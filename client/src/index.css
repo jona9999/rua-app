@@ -1689,3 +1689,16 @@ html.a11y-texto-simples body{letter-spacing:.01em;line-height:1.6}
 .globo-estatisticas-grade span{font-size:7px;letter-spacing:.05em}
 .globo-estatisticas-grade b{font-size:11px;word-break:break-word}
 .globo-estatisticas-grade b{font-size:10px;overflow-wrap:anywhere}
+
+/* Globo completo dentro dele (Jon 01/01): marcações, movimento, tela cheia, sensibilidade */
+.globo-dentro{position:absolute;left:8px;bottom:44px;z-index:6;display:flex;flex-direction:column;gap:6px;max-width:min(92%,430px)}
+.globo-dentro-marcacoes{display:flex;flex-wrap:wrap;gap:4px}
+.globo-dentro button{min-height:40px;padding:6px 10px;border:1px solid rgba(34,211,238,.55);background:rgba(2,12,27,.82);color:#e0f2fe;border-radius:8px;font:700 12px Rajdhani,sans-serif;cursor:pointer}
+.globo-dentro button.ativa{background:rgba(8,145,178,.85);color:#fff;box-shadow:0 0 12px rgba(34,211,238,.5)}
+.globo-dentro-movimento{display:flex;gap:4px}
+.globo-dentro-movimento button{width:44px;height:44px;font-size:18px}
+.globo-sensibilidade{display:flex;align-items:center;gap:8px;background:rgba(2,12,27,.82);border:1px solid rgba(34,211,238,.4);border-radius:8px;padding:6px 10px;color:#e0f2fe;font:700 12px Rajdhani,sans-serif}
+.globo-sensibilidade input{flex:1;accent-color:#22d3ee}
+.planet-stage:fullscreen{background:#020c1b}
+.planet-stage:fullscreen .cesium-globe,.planet-stage:fullscreen canvas{height:100%!important}
+.ops-grid{grid-template-columns:1fr!important}

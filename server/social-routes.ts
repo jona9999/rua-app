@@ -199,7 +199,7 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     const pub = publicacaoJson(db().prepare(`${SELECT_PUB} WHERE p.id = ?`).get(id));
     // Menções @usuario geram notificação (sem avisar a si mesmo)
     try {
-      const handles = [...new Set((texto.match(/@([a-zA-Z0-9_.]{2,30})/g) ?? []).map((h: string) => h.slice(1).toLowerCase()))];
+      const handles = Array.from(new Set((texto.match(/@([a-zA-Z0-9_.]{2,30})/g) ?? []).map((h: string) => h.slice(1).toLowerCase())));
       for (const h of handles) {
         const alvo = db().prepare("SELECT id FROM users WHERE lower(handle)=? OR lower(username)=?").get(h, h) as any;
         if (alvo && alvo.id !== usuario.id)

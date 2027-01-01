@@ -11,7 +11,7 @@ import { CloudLightning, Snowflake, Thermometer } from "lucide-react";
 import type { Post } from "@shared/schema";
 import type { ClimateOutlook } from "@shared/climate-outlook";
 import CesiumGlobeCanvas, { type CesiumGlobeHandle } from "@/components/CesiumGlobeCanvas";
-import { detectarAnomalias, qualidadeDados } from "@/lib/globoML";
+import { aprenderComDadosGlobo, detectarAnomalias, qualidadeDados } from "@/lib/globoML";
 import StreetViewPanel from "@/components/StreetViewPanel";
 import FluxoElementos, { type MarinePointClient } from "@/components/FluxoElementos";
 import { useQuery } from "@tanstack/react-query";
@@ -174,7 +174,7 @@ function colorForHeat(value: number) {
   return "#83bcc3";
 }
 
-export type WeatherLayer = "heat" | "cold" | "storms";
+export type WeatherLayer = "heat" | "cold" | "storms" | "rain";
 
 function isStormSignal(point: GlobalWeatherPoint) {
   return point.weatherCode >= 95 || point.capeJkg >= 1200 || point.windGustKmh >= 75 || point.forecast.some((day, index) => index > 0 && (day.precipitationMm >= 35 || day.windGustMaxKmh >= 80 || day.weatherCode >= 95));
@@ -183,6 +183,7 @@ function isStormSignal(point: GlobalWeatherPoint) {
 function weatherLayerColor(point: GlobalWeatherPoint, layer: WeatherLayer) {
   if (layer === "heat") return colorForHeat(point.temperatureC);
   if (layer === "cold") return point.temperatureC <= -10 ? "#537bb1" : point.temperatureC <= 0 ? "#65a3c8" : point.temperatureC <= 8 ? "#8cc6c5" : "#b6d7c1";
+  if (layer === "rain") return (point.forecast[0]?.precipitationMm ?? 0) >= 20 ? "#2563eb" : "#38bdf8";
   return point.weatherCode >= 95 || point.capeJkg >= 1200 ? "#92a8d5" : point.windGustKmh >= 75 ? "#e9ba68" : "#77aeb6";
 }
 
@@ -283,6 +284,9 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
   const salvarPaineis = (novo: Record<Painel, boolean>) => { setPaineis(novo); try { localStorage.setItem("rua-paineis-globo-v1", JSON.stringify(novo)); } catch { /* ok */ } };
   const [statsGlobo, setStatsGlobo] = useState(() => localStorage.getItem("rua-stats-globo-v1") !== "0"); // estatísticas dentro do globo liga/desliga (Jon 01/01)
   const alternarStatsGlobo = (v: boolean) => { setStatsGlobo(v); try { localStorage.setItem("rua-stats-globo-v1", v ? "1" : "0"); } catch { /* ok */ } };
+  const [sensibilidade, setSensibilidade] = useState(() => Number(localStorage.getItem("rua-globo-sensibilidade") ?? 1) || 1);
+  const [movimentoKm, setMovimentoKm] = useState(0);
+  const focoAnterior = useRef<{ lat: number; lng: number } | null>(null);
   const [animDesastres, setAnimDesastres] = useState(() => localStorage.getItem("rua-anim-desastres") !== "0");
   // Marcações do globo: Todas / Nenhuma / cada categoria, preferência salva no aparelho
   type Camada = "temperatura" | "desastres" | "guerra" | "locais" | "feed" | "clima" | "politica";
@@ -298,10 +302,10 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
   useEffect(() => {
     const alvo = localClicado ?? { lat: -12.09, lng: -41.64 };
     let vivo = true;
-    const params = new URLSearchParams({ latitude: String(alvo.lat), longitude: String(alvo.lng), current: "temperature_2m,apparent_temperature,wind_speed_10m", timezone: "GMT", cell_selection: "nearest" });
+    const params = new URLSearchParams({ latitude: String(alvo.lat), longitude: String(alvo.lng), current: "temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,wind_direction_10m", timezone: "GMT", cell_selection: "nearest" });
     fetch(`https://api.open-meteo.com/v1/gfs?${params}`).then((r) => r.json()).then((d) => {
       const c = d?.current; if (!vivo || !Number.isFinite(c?.temperature_2m)) return;
-      setTempExata({ lat: alvo.lat, lng: alvo.lng, temp: c.temperature_2m, sensacao: c.apparent_temperature, vento: c.wind_speed_10m ?? 0, hora: c.time });
+      setTempExata({ lat: alvo.lat, lng: alvo.lng, temp: c.temperature_2m, sensacao: c.apparent_temperature, vento: c.wind_speed_10m ?? 0, rajada: c.wind_gusts_10m ?? 0, direcao: c.wind_direction_10m ?? 0, hora: c.time });
     }).catch(() => undefined);
     return () => { vivo = false; };
   }, [localClicado]);
@@ -317,7 +321,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
   const [selectedCountry, setSelectedCountry] = useState<GlobalVulnerabilityCountry | null>(null);
   const [selectedFeed, setSelectedFeed] = useState<FeedMarker | null>(null);
   // Temperatura EXATA do ponto tocado/foco: busca na coordenada (GFS), não na célula da grade.
-  const [tempExata, setTempExata] = useState<{ lat: number; lng: number; temp: number; sensacao: number; vento: number; hora: string } | null>(null);
+  const [tempExata, setTempExata] = useState<{ lat: number; lng: number; temp: number; sensacao: number; vento: number; rajada?: number; direcao?: number; hora: string } | null>(null);
   const { data: comunidadesData } = useQuery<{ comunidades?: Array<{ id: string; nome: string; descricao: string; cidade: string | null }> } | Array<{ id: string; nome: string; descricao: string; cidade: string | null }>>({ queryKey: ["/api/comunidades"], staleTime: 5 * 60 * 1000 });
   const feedMarkers = useMemo<FeedMarker[]>(() => {
     const marcadores: FeedMarker[] = [];
@@ -382,6 +386,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
   const weatherPoints = useMemo(() => {
     if (!grid?.points) return [];
     if (weatherLayer === "heat" || weatherLayer === "cold") return grid.points; // planeta inteiro, sem recorte
+    if (weatherLayer === "rain") return grid.points.filter((pt) => (pt.forecast[0]?.precipitationMm ?? 0) >= 1 || (pt.weatherCode >= 51 && pt.weatherCode <= 82));
     return grid.points.filter(isStormSignal);
   }, [grid?.points, weatherLayer]);
   const windArcs = useMemo<WindArc[]>(() => {
@@ -409,7 +414,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
       }];
     });
   }, [grid?.points, windEnabled, windForecastStep]);
-  const mlGlobo = useMemo(() => { const pts = grid?.points ?? []; return { anomalias: detectarAnomalias(pts), qualidade: qualidadeDados(pts, 264) }; }, [grid?.points]);
+  const mlGlobo = useMemo(() => { const pts = grid?.points ?? []; return { anomalias: detectarAnomalias(pts), qualidade: qualidadeDados(pts, 264), aprendizado: aprenderComDadosGlobo(pts) }; }, [grid?.points]);
   const convectionCells = useMemo(() => grid?.points.filter(isStormSignal).length ?? 0, [grid?.points]);
   const picos = useMemo(() => {
     const pts = grid?.points ?? [];
@@ -485,6 +490,9 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
   }, [grid?.points, weatherLayer]);
 
   function focusAt(lat: number, lng: number) {
+    const ant = focoAnterior.current;
+    if (ant) { const R = 6371, dLa = (lat - ant.lat) * Math.PI / 180, dLo = (lng - ant.lng) * Math.PI / 180; const h = Math.sin(dLa / 2) ** 2 + Math.cos(ant.lat * Math.PI / 180) * Math.cos(lat * Math.PI / 180) * Math.sin(dLo / 2) ** 2; setMovimentoKm(2 * R * Math.asin(Math.sqrt(h))); }
+    focoAnterior.current = { lat, lng };
     const next = { lat, lng };
     setFocus(next);
     mapCenter.current = next;
@@ -547,7 +555,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
       <header className="planet-monitor-header">
         <div>
           <span className="planet-kicker"><i /> MONITORAMENTO PLANETÁRIO · GFS + NOAA</span>
-          <h2>{mapMode ? "Mapa de ruas" : weatherLayer === "heat" ? "Terra · temperatura do ar" : weatherLayer === "cold" ? "Terra · massas de ar frio" : "Terra · tempestades e convecção"}</h2>
+          <h2>{mapMode ? "Mapa de ruas" : weatherLayer === "heat" ? "Terra · temperatura do ar" : weatherLayer === "cold" ? "Terra · massas de ar frio" : weatherLayer === "rain" ? "Terra · chuva prevista hoje" : "Terra · tempestades e convecção"}</h2>
         </div>
         <div className="planet-live-state"><span>{grid ? `${grid.points.length} células globais` : "Carregando grade global"} · {hazards?.events.length ?? 0} eventos ativos</span><b>{grid ? formatGfsTime(grid.points[0]?.observedAt) : "—"}</b></div>
       </header>
@@ -697,6 +705,10 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
               <span>NÍVEL<b>{altitude > 1.67 ? "CONTINENTES" : altitude > 0.72 ? "PAÍSES" : "CIDADES"}</b></span>
               <span>TEMP<b>{tempExata ? `${tempExata.temp.toFixed(1)}°C` : "—"}</b></span>
               <span>SENSAÇÃO<b>{tempExata ? `${tempExata.sensacao.toFixed(1)}°C` : "—"}</b></span>
+              <span>VENTO<b>{tempExata ? `${tempExata.vento.toFixed(0)} km/h` : "—"}</b></span>
+              <span>RAJADA<b>{tempExata?.rajada != null ? `${tempExata.rajada.toFixed(0)} km/h` : "—"}</b></span>
+              <span>MOVIMENTO<b>{movimentoKm.toFixed(0)} km</b></span>
+              <span>ML RISCO<b>{mlGlobo.aprendizado ? `${mlGlobo.aprendizado.risco} · ${mlGlobo.aprendizado.rotulo}` : "aprendendo"}</b></span>
               <span>FEED<b>{feedMarkers.length} pontos</b></span>
               <span>EVENTOS<b>{hazards?.events.length ?? 0}</b></span>
               <span>FONTE<b>GFS · NOAA · GDACS</b></span><span>ML ANOMALIAS<b>{mlGlobo.anomalias.length}</b></span><span>DADOS<b>{mlGlobo.qualidade.nota}% {mlGlobo.qualidade.rotulo}</b></span>
@@ -722,6 +734,28 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
         )}
         {!mapMode && <div className="nasa-reticula" aria-hidden="true"><i className="tl" /><i className="tr" /><i className="bl" /><i className="br" /></div>}
         {!mapMode && <div className="planet-touch-hint">Arraste pra girar · pinça pra zoom · toque num ponto</div>}
+        {!mapMode && (
+          <div className="globo-dentro" aria-label="Controles dentro do globo">
+            <div className="globo-dentro-marcacoes" role="group" aria-label="Marcações dentro do globo">
+              <button aria-pressed={weatherLayer === "heat"} className={weatherLayer === "heat" ? "ativa" : ""} onClick={() => { setWeatherLayer("heat"); salvarCamadas({ ...camadas, temperatura: true }); }}>Calor</button>
+              <button aria-pressed={weatherLayer === "rain"} className={weatherLayer === "rain" ? "ativa" : ""} onClick={() => setWeatherLayer("rain")}>Chuva</button>
+              <button aria-pressed={weatherLayer === "storms"} className={weatherLayer === "storms" ? "ativa" : ""} onClick={() => setWeatherLayer("storms")}>Tempestades</button>
+              <button aria-pressed={camadas.temperatura} className={camadas.temperatura ? "ativa" : ""} onClick={() => salvarCamadas({ ...camadas, temperatura: !camadas.temperatura })}>Temperatura</button>
+              <button aria-pressed={camadas.guerra} className={camadas.guerra ? "ativa" : ""} onClick={() => salvarCamadas({ ...camadas, guerra: !camadas.guerra })}>Guerra</button>
+              <button aria-pressed={camadas.desastres} className={camadas.desastres ? "ativa" : ""} onClick={() => salvarCamadas({ ...camadas, desastres: !camadas.desastres })}>Desastres</button>
+            </div>
+            <div className="globo-dentro-movimento" role="group" aria-label="Botões de movimento do globo">
+              <button aria-label="Mover globo para cima" onClick={() => { const lat = Math.min(80, focus.lat + 12 * sensibilidade); focusAt(lat, focus.lng); globeRef.current?.pointOfView({ lat, lng: focus.lng, altitude }, 500); }}>↑</button>
+              <button aria-label="Mover globo para esquerda" onClick={() => { const lng = focus.lng - 15 * sensibilidade; focusAt(focus.lat, lng); globeRef.current?.pointOfView({ lat: focus.lat, lng, altitude }, 500); }}>←</button>
+              <button aria-label="Mover globo para direita" onClick={() => { const lng = focus.lng + 15 * sensibilidade; focusAt(focus.lat, lng); globeRef.current?.pointOfView({ lat: focus.lat, lng, altitude }, 500); }}>→</button>
+              <button aria-label="Mover globo para baixo" onClick={() => { const lat = Math.max(-80, focus.lat - 12 * sensibilidade); focusAt(lat, focus.lng); globeRef.current?.pointOfView({ lat, lng: focus.lng, altitude }, 500); }}>↓</button>
+              <button aria-label="Tela cheia do globo" onClick={() => { const el = document.querySelector(".planet-stage"); if (document.fullscreenElement) void document.exitFullscreen(); else void el?.requestFullscreen?.(); }}>⛶</button>
+            </div>
+            <label className="globo-sensibilidade">Sensibilidade {sensibilidade.toFixed(1)}x
+              <input type="range" min={0.5} max={2} step={0.1} value={sensibilidade} aria-label="Sensibilidade do globo" onChange={(e) => { const v = Number(e.target.value); setSensibilidade(v); try { localStorage.setItem("rua-globo-sensibilidade", String(v)); } catch { /* ok */ } }} />
+            </label>
+          </div>
+        )}
         {mapMode ? (
           <div className="planet-street-map">
             <StreetViewPanel lat={focus.lat} lng={focus.lng} zoom={mapZoom} />
@@ -732,6 +766,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
             posts={camadas.feed ? mapPosts : []}
             feedMarkers={feedMarkersVisiveis}
             mostrarTemperatura={camadas.temperatura}
+            sensibilidade={sensibilidade}
             mostrarGuerra={camadas.guerra}
             mostrarLocais={camadas.locais}
             onFeedClick={(m) => { setSelectedFeed(m); focusAt(m.lat, m.lng); }}

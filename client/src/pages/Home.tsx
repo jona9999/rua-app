@@ -258,38 +258,6 @@ export default function Home() {
         </nav>
 
         <div className="ops-grid" id="conteudo">
-          <div className="ops-left-column">
-            <Panel title="Leitura territorial" eyebrow="RUA · ÁREA EM FOCO" className="territory-panel">
-              <div className="territory-focus">
-                <div className="territory-pulse"><MapPin /></div>
-                <div>
-                  <span>LOCALIZAÇÃO ATIVA</span>
-                  <b>{focusLabel}</b>
-                  <p>{globalGrid ? `${globalGrid.points.length} células do GFS cobrem o planeta. Selecione um ponto para abrir previsões locais e aproximar as ruas.` : "Carregando os dados meteorológicos globais."}</p>
-                </div>
-              </div>
-              <div className="territory-layers">
-                <div><i className="layer-dot report" /><span>Denúncias</span><b>{incidents.length}</b></div>
-                <div><i className="layer-dot infra" /><span>Infraestrutura OSM</span><b>AO VIVO</b></div>
-                <div><i className="layer-dot hazard" /><span>Calor aparente no foco</span><b>{weather?.alertLevel?.toUpperCase() ?? "LENDO"}</b></div>
-              </div>
-              <button className="territory-action" onClick={() => setFilterOpen(!filterOpen)}><Filter /> FILTRAR CAMADAS NO MAPA</button>
-            </Panel>
-            <Panel title="Últimas denúncias" eyebrow="ATUALIZAÇÕES DO TERRITÓRIO" className="latest-panel">
-              <div className="incident-list">
-                {isLoading ? <div className="empty-state">Sincronizando ocorrências...</div> : latest.length === 0 ? <div className="empty-state">Nenhuma denúncia registrada ainda.</div> : latest.map((post) => {
-                  const tone = toneFor(post);
-                  return <article className="incident-row" key={post.id}>
-                    <div className={`incident-symbol ${tone}`}><IncidentIcon category={post.category} /></div>
-                    <div className="incident-copy"><div><b>{post.title}</b><span className={`severity-tag ${tone}`}>{toneLabel[tone]}</span></div><p>{post.neighborhood ?? "Área sem identificação"} · {post.author}</p></div>
-                    <ChevronRight className="incident-chevron" />
-                  </article>;
-                })}
-              </div>
-              <button className="see-all" onClick={() => window.location.href = "/comunidade"}>VER TODAS AS DENÚNCIAS <ChevronRight /></button>
-            </Panel>
-          </div>
-
           <div className="ops-center-column">
             <PlanetGlobe
               posts={allPosts}
@@ -320,29 +288,7 @@ export default function Home() {
             />
           </div>
 
-          <aside className="ops-right-column">
-            <Panel title="Notificações ao vivo" eyebrow="SATÉLITE · RUA SIGNAL" className="notifications-panel">
-              <div className="notification-list">
-                 {latestLive.map((item, index) => {
-                   const isBot = item.itemType === "bot";
-                   const title = isBot ? item.title : item.conteudo;
-                   const description = isBot ? `${item.sourceName} · ${item.message}` : `${item.autor} · publicação da comunidade`;
-                   const tone = isBot && item.level === "critical" ? "red" : isBot && item.level === "high" ? "amber" : index === 0 ? "amber" : "green";
-                   return <div className="notification-row" key={`${item.itemType}-${item.id}`}><span className={`notification-line ${tone}`} /><div><time>{isBot && item.kind !== "weather" ? "FONTE ATUALIZADA" : index === 0 ? "AGORA" : `${index * 8 + 4} MIN ATRÁS`}</time><b>{title}</b><p>{description.slice(0, 105)}{description.length > 105 ? "..." : ""}</p></div></div>;
-                 })}
-                 {!latestLive.length && <div className="empty-state">Aguardando novas atualizações.</div>}
-              </div>
-            </Panel>
-            <Panel title="Condições do foco" eyebrow={`CLIMA · ${focusLabel}`} className="weather-panel">
-              <div className="weather-main"><CloudRain /><div><b>{weather?.temperature != null ? `${weather.temperature.toFixed(1)}°C` : "—"}</b><span>{weather?.weatherDescription?.toUpperCase() ?? "SINCRONIZANDO"}</span></div><small>{(weather?.alertLevel ?? "normal").toUpperCase()}</small></div>
-              <div className="weather-metrics"><span><Thermometer /> FOCO <b>{focusLabel}</b></span><span><CloudRain /> {weather?.source ?? "CLIMA"} <b>{weather?.updatedAt ? new Date(weather.updatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "LENDO"}</b></span></div>
-              <div className="forecast-note"><ShieldAlert /> Previsão local para 3 dias. <b>Sinal de modelo; não é aviso oficial.</b></div>
-            </Panel>
-            <Panel title="Categorias monitoradas" eyebrow="FILTROS E AJUSTES" className="filters-panel">
-              {["Infraestrutura", "Desastres naturais", "Segurança pública", "Saúde e proteção"].map((label, i) => <button className="filter-row" key={label}><i className={`filter-dot dot-${i}`} />{label}<span>{allPosts.filter((post) => (post.category ?? "").toLowerCase().includes(label.split(" ")[0].toLowerCase())).length}</span></button>)}
-            </Panel>
-            <button className="jarvis-card" onClick={() => window.dispatchEvent(new CustomEvent("openJarvis"))}><div className="jarvis-orb"><span /></div><div><b>JARVIS</b><p>Assistente de segurança urbana</p></div><ChevronRight /></button>
-          </aside>
+          <button className="jarvis-card" onClick={() => window.dispatchEvent(new CustomEvent("openJarvis"))}><div className="jarvis-orb"><span /></div><div><b>JARVIS</b><p>Fala temperatura, vento, desastres, guerra e tudo do globo</p></div><ChevronRight /></button>
         </div>
         <CreditosEquipe />
       </main>

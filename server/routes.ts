@@ -471,6 +471,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.get("/api/feed", exigirLogin, async (req, res) => {
     try {
       const grupo = typeof req.query.grupo === "string" ? req.query.grupo : undefined;
+      const latQ = Number(req.query.lat), lngQ = Number(req.query.lng);
+      const climaLocal = Number.isFinite(latQ) && Number.isFinite(lngQ) && Math.abs(latQ) <= 90 && Math.abs(lngQ) <= 180
+        ? await fetchWeather({ lat: latQ, lng: lngQ, name: typeof req.query.name === "string" ? req.query.name.slice(0, 80) : "Seu local" }).catch(() => null) : null;
       const [socialPosts, botAlerts, globalGrid, globalHazards] = await Promise.all([
         storage.getSocialPosts(grupo),
         storage.getBotAlerts(50),
@@ -488,7 +491,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         ...publicacoes,
         ...socialPosts.map((post) => ({ ...post, itemType: "social" as const })),
         ...botAlerts,
-        ...weatherForecastFeedItems(lastWeather),
+        ...weatherForecastFeedItems(climaLocal ?? lastWeather),
         ...globalHeatForecastFeedItems(globalGrid),
         ...globalHazardFeedItems(globalHazards),
       ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -519,14 +522,14 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.post("/api/social/posts/:id/like", exigirLogin, async (req, res) => {
     try {
-      await storage.likeSocialPost(req.params.id);
+      await storage.likeSocialPost(String(req.params.id));
       res.json({ ok: true });
     } catch { res.status(500).json({ error: "Erro ao curtir" }); }
   });
 
   // ── Social: Comentários ─────────────────────────────────
   app.get("/api/social/comentarios/:postId", exigirLogin, async (req, res) => {
-    try { res.json(await storage.getComentarios(req.params.postId)); }
+    try { res.json(await storage.getComentarios(String(req.params.postId))); }
     catch { res.status(500).json({ error: "Erro ao buscar comentários" }); }
   });
 

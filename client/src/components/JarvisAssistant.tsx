@@ -208,6 +208,21 @@ function montarBriefing(sinais: Sinal[], filtro: string | null, senhor: boolean)
   return linhas.join("\n\n");
 }
 
+async function globoAgora(): Promise<string> {
+  const [clima, hazards, enso] = await Promise.allSettled([
+    fetch(`https://api.open-meteo.com/v1/gfs?latitude=${BASE.lat}&longitude=${BASE.lng}&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,wind_direction_10m&timezone=GMT`).then((r) => r.json()),
+    fetch("/api/global-hazards").then((r) => r.json()),
+    fetch("/api/enso").then((r) => r.json()),
+  ]);
+  const linhas = ["**Globo agora** — temperatura, vento, movimento e tudo que está marcado:"];
+  if (clima.status === "fulfilled" && clima.value?.current) { const c = clima.value.current; linhas.push(`Em **${BASE.nome}**: temperatura do ar **${c.temperature_2m.toFixed(1)}°C**, sensação **${c.apparent_temperature.toFixed(1)}°C**, vento **${c.wind_speed_10m.toFixed(0)} km/h**, rajadas de **${(c.wind_gusts_10m ?? 0).toFixed(0)} km/h**, direção **${(c.wind_direction_10m ?? 0).toFixed(0)}°** (GFS, ${String(c.time).slice(11, 16)} UTC).`); }
+  if (hazards.status === "fulfilled") { const ev = hazards.value?.events ?? []; const graves = ev.filter((e: any) => e.alertLevel === "Red" || e.alertLevel === "Orange"); linhas.push(`**${ev.length} desastres oficiais** marcados no globo (${graves.length} em alerta laranja/vermelho)${graves[0] ? `, o mais grave: ${graves[0].name} (${graves[0].source})` : ""}. Cada um com animação no local exato.`); }
+  if (enso.status === "fulfilled" && enso.value) linhas.push(`**El Niño/La Niña**: índice ONI **${enso.value.anomalyC >= 0 ? "+" : ""}${Number(enso.value.anomalyC).toFixed(2)}°C** em ${enso.value.period} (NOAA CPC, mensal) — a faixa do Pacífico no globo segue esse dado real.`);
+  linhas.push("**Risco de guerra** marcado: Ucrânia, Gaza, Sudão, Mianmar, Estreito de Taiwan, Mar do Sul da China e Cuba (zonas públicas monitoradas, não rastreio ao vivo).");
+  linhas.push("No globo o senhor pode marcar só **calor, chuva ou tempestades**, ajustar a **sensibilidade**, mover pelas setas e abrir em **tela cheia** — tudo dentro do globo.");
+  return linhas.join("\n\n");
+}
+
 const RAPIDOS = [
   "O que está acontecendo?",
   "Críticos agora",
@@ -215,6 +230,7 @@ const RAPIDOS = [
   "Clima e mar",
   "Infraestrutura",
   "Mostra no globo",
+  "Globo agora: temperatura, vento e movimento",
 ];
 
 export default function JarvisAssistant() {
@@ -336,8 +352,8 @@ export default function JarvisAssistant() {
     const n = normalizar(texto);
     let resposta = "";
     try {
-      const querBriefing = /acontecendo|resumo|critico|perto|situacao|relatorio|alertas|desastre|clima|mar\b|infraestrutura|politica|comunidade|detalhes|globo/.test(n);
-      if (querBriefing) {
+      if (/globo agora|temperatura.*vento|vento.*movimento/.test(n)) { resposta = await globoAgora(); }
+      else if (/acontecendo|resumo|critico|perto|situacao|relatorio|alertas|desastre|clima|mar\b|infraestrutura|politica|comunidade|detalhes|globo/.test(n)) {
         const sinais = await coletarSinais();
         ultimosSinais.current = sinais;
         if (/mostra|globo|mapa/.test(n)) {
@@ -363,7 +379,7 @@ export default function JarvisAssistant() {
             : /perto/.test(n)
               ? sinais.filter((s) => s.lat == null || distanciaKm(s.lat, s.lng!) <= 120)
               : sinais;
-          resposta = montarBriefing(base, filtro, senhor);
+          resposta = montarBriefing(base, filtro, senhor) + "\n\n" + await globoAgora();
           if (/perto/.test(n)) resposta = `Filtrando perto de **${BASE.nome}** (até ~120 km, mais sinais sem coordenada):\n\n${resposta}`;
         }
       } else {

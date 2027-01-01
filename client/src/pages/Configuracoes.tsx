@@ -42,6 +42,11 @@ export default function Configuracoes() {
         ))}
         <button onClick={() => { Object.keys(localStorage).filter((k) => k.startsWith("rua-") || k.startsWith("rua_")).forEach((k) => localStorage.removeItem(k)); setMsg("Memória local apagada ✅"); }}>Apagar memória deste aparelho</button>
       </section>
+      <section><h2>Alertas no WhatsApp, Instagram e Facebook</h2>
+        <p>Quer receber alerta da R.U.A. fora do app? Marque onde aceita receber (opt-in). <b>Honesto:</b> o envio automático só liga com conta oficial e API aprovada da Meta (WhatsApp Business/Instagram/Facebook) — sem isso, ninguém finge que mandou. Sua escolha fica salva neste aparelho e vale quando a conta oficial for aprovada.</p>
+        {["WhatsApp","Instagram","Facebook"].map((canal)=>(<label key={canal} style={{display:"block"}}><input type="checkbox" defaultChecked={localStorage.getItem(`rua-optin-${canal}`)==="1"} onChange={(e)=>localStorage.setItem(`rua-optin-${canal}`,e.target.checked?"1":"0")} /> Aceito alertas no {canal}</label>))}
+        <p><a href="https://www.instagram.com/r.u.a.a.i" target="_blank" rel="noreferrer">Seguir @r.u.a.a.i no Instagram →</a> · Alertas oficiais continuam: Defesa Civil 199 · SAMU 192</p>
+      </section>
       <section><h2>Ajuda</h2><button onClick={() => window.dispatchEvent(new CustomEvent("openTutorial"))}>▶ Tutorial da R.U.A.</button><br /><a href="/reportar-bug">Reportar bug →</a><br /><a href="/apresentacao">Apresentação da R.U.A. →</a></section>
       {msg && <p>{msg}</p>}
       <a href="/feed">← Voltar pro feed</a>

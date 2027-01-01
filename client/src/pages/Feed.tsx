@@ -185,7 +185,9 @@ export default function Feed() {
   const [novoRotulo, setNovoRotulo] = useState("");
   const [novoLugar, setNovoLugar] = useState("");
 
-  const { data: feed, isLoading, isError } = useQuery<{ items: FeedItem[] }>({ queryKey: ["/api/feed"] });
+  const localSalvo = (() => { try { return JSON.parse(localStorage.getItem("rua-local-feed") ?? "null"); } catch { return null; } })();
+  const feedUrl = localSalvo ? `/api/feed?lat=${localSalvo.lat}&lng=${localSalvo.lng}&name=${encodeURIComponent(localSalvo.nome ?? "Seu local")}` : "/api/feed";
+  const { data: feed, isLoading, isError } = useQuery<{ items: FeedItem[] }>({ queryKey: [feedUrl] });
   const { data: posts } = useQuery<PostDenuncia[]>({ queryKey: ["/api/posts"] });
   const { data: hazards, isLoading: hazardsLoading, isError: hazardsError, refetch: refetchHazards } = useQuery<{ events: Array<any>; updatedAt?: string; sources?: string[] }>({ queryKey: ["/api/global-hazards"], refetchInterval: 5 * 60 * 1000, retry: 2 });
 
@@ -345,7 +347,7 @@ export default function Feed() {
             <option value="whatsapp-futuro">WhatsApp (futuro, com opt-in)</option>
           </select>
         </label>
-        <p className="fd-base"><MapPin aria-hidden /> Base: {BASE.nome} · localização precisa nunca é guardada</p>
+        <p className="fd-base"><MapPin aria-hidden /> Clima do feed pelo seu local{localSalvo ? `: ${localSalvo.nome}` : ` (base ${BASE.nome})`} · <button onClick={() => navigator.geolocation?.getCurrentPosition(({ coords }) => { localStorage.setItem("rua-local-feed", JSON.stringify({ lat: coords.latitude, lng: coords.longitude, nome: "Seu local" })); window.location.reload(); })}>Usar minha localização</button></p>
       </section>
       </details>
 

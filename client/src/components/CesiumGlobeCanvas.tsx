@@ -72,6 +72,7 @@ interface Props {
   feedMarkers?: FeedMarker[];
   onFeedClick?: (marker: FeedMarker) => void;
   mostrarTemperatura?: boolean;
+  sensibilidade?: number; // 0.5 lento .. 2 rápido (Jon 01/01)
   mostrarGuerra?: boolean;
   mostrarLocais?: boolean;
   weatherPoints: GlobalWeatherPoint[];
@@ -105,6 +106,7 @@ function vulnerabilityColor(country: GlobalVulnerabilityCountry, layer: Vulnerab
 }
 
 function weatherColor(point: GlobalWeatherPoint, layer: WeatherLayer) {
+  if (layer === "rain") return (point.forecast[0]?.precipitationMm ?? 0) >= 20 ? "#2563eb" : "#38bdf8";
   if (layer === "storms") return point.weatherCode >= 95 || point.capeJkg >= 1200 ? "#92a8d5" : "#e9ba68";
   const [r, g, b] = corTemperatura(point.temperatureC);
   return `rgb(${r},${g},${b})`;
@@ -142,7 +144,7 @@ async function buscarGradeFina(): Promise<PontoFino[]> {
   if (gradeFinaMemoria && Date.now() - gradeFinaMemoria.ts < HORA) return gradeFinaMemoria.pontos;
   try {
     const salvo = JSON.parse(localStorage.getItem("rua-grade-fina-v1") ?? "null") as { ts: number; pontos: PontoFino[] } | null;
-    if (salvo?.pontos?.length > 400 && Date.now() - salvo.ts < HORA) {
+    if (salvo && salvo.pontos && salvo.pontos.length > 400 && Date.now() - salvo.ts < HORA) {
       gradeFinaMemoria = salvo;
       return salvo.pontos;
     }
@@ -183,8 +185,8 @@ function texturaTemperatura(pontos: PontoFino[]): HTMLCanvasElement | null {
   const chave = `${pontos.length}:${pontos[0].temperatureC.toFixed(1)}:${pontos[pontos.length - 1].temperatureC.toFixed(1)}`;
   const emCache = texturaCache.get(chave);
   if (emCache) return emCache;
-  const lats = [...new Set(pontos.map((p) => p.latitude))].sort((a, b) => a - b);
-  const lngs = [...new Set(pontos.map((p) => p.longitude))].sort((a, b) => a - b);
+  const lats = Array.from(new Set(pontos.map((p) => p.latitude))).sort((a, b) => a - b);
+  const lngs = Array.from(new Set(pontos.map((p) => p.longitude))).sort((a, b) => a - b);
   if (lats.length < 3 || lngs.length < 3) return null;
   const grade = new Map<string, number>();
   pontos.forEach((p) => grade.set(`${p.latitude},${p.longitude}`, p.temperatureC));
@@ -426,10 +428,11 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
       cameraController.enableCollisionDetection = true;
       cameraController.minimumZoomDistance = 180_000;
       cameraController.maximumZoomDistance = 28_000_000;
-      cameraController.inertiaSpin = 0.82; // iPhone: giro para onde o dedo para, sem escorregar
-      cameraController.inertiaTranslate = 0.8;
-      cameraController.inertiaZoom = 0.78; // pinch suave sem disparar
-      cameraController.zoomFactor = 2;
+      const sens = Math.max(0.5, Math.min(2, propsRef.current.sensibilidade ?? 1));
+      cameraController.inertiaSpin = Math.min(0.95, 0.82 * sens);
+      cameraController.inertiaTranslate = Math.min(0.95, 0.8 * sens);
+      cameraController.inertiaZoom = Math.min(0.95, 0.78 * sens);
+      cameraController.zoomFactor = 2 * sens;
       cameraController.rotateEventTypes = [Cesium.CameraEventType.LEFT_DRAG];
       cameraController.tiltEventTypes = [Cesium.CameraEventType.PINCH, Cesium.CameraEventType.RIGHT_DRAG, { eventType: Cesium.CameraEventType.LEFT_DRAG, modifier: Cesium.KeyboardEventModifier.CTRL }];
       cameraController.translateEventTypes = [Cesium.CameraEventType.LEFT_DRAG];
@@ -507,7 +510,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
           altitude: Math.max(0.06, viewer.camera.positionCartographic.height / EARTH_RADIUS_METERS - 1),
         });
       });
-      viewer.camera.changedEventPercentage = 0.02;
+      (viewer.camera as any).changedEventPercentage = 0.02;
       viewer.camera.changed.addEventListener(() => { if (viewer && !viewer.isDestroyed()) aplicarNivelTexto(viewer, manchasLayerRef.current); });
       setCesiumReady(true);
     }).catch((error: unknown) => {
@@ -725,6 +728,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
   // mensal); vento/ressurgência/partículas são esquema ilustrativo do
   // mecanismo, NÃO previsão nem dado ao vivo. DataSource separado +
   // CallbackProperty: anima sem reconstruir entidades (anti-flicker) e sem
+  useEffect(() => { const v = viewerRef.current; if (!v || v.isDestroyed()) return; const c = v.scene.screenSpaceCameraController; const s = Math.max(0.5, Math.min(2, props.sensibilidade ?? 1)); c.inertiaSpin = Math.min(0.95, 0.82 * s); c.inertiaTranslate = Math.min(0.95, 0.8 * s); c.inertiaZoom = Math.min(0.95, 0.78 * s); c.zoomFactor = 2 * s; }, [props.sensibilidade]);
   // tocar em manchas, rótulos, toque ou feed. Reduzir movimento congela.
   const ensoDsRef = useRef<Cesium.CustomDataSource | null>(null);
   useEffect(() => {

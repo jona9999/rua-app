@@ -30,3 +30,23 @@ export function qualidadeDados(pontos: PontoTemp[], esperado = 576): { nota: num
   const nota = Math.round(100 * (0.6 * Math.min(1, pontos.length / esperado) + 0.4 * (validos / pontos.length)));
   return { nota, rotulo: nota >= 90 ? "excelente" : nota >= 70 ? "boa" : nota >= 40 ? "parcial" : "baixa" };
 }
+
+export interface AprendizadoGlobo { amostras: number; tempMedia: number; ventoMedioKmh: number; anomalias: number; qualidade: number; tendenciaC: number; risco: number; rotulo: string; atualizadoEm: string }
+/** ML leve com memória: aprende com cada grade enviada ao globo (snapshots no aparelho),
+ *  compara com a média aprendida e estima tendência/risco. Estatística, não previsão oficial. */
+export function aprenderComDadosGlobo(pontos: Array<PontoTemp & { windSpeedKmh?: number }>): AprendizadoGlobo | null {
+  const validos = pontos.filter((p) => Number.isFinite(p.temperatureC) && p.temperatureC >= -90 && p.temperatureC <= 60 && Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180);
+  if (validos.length < 24) return null; // self-healing: dado quebrado não entra no aprendizado
+  const tempMedia = validos.reduce((s, p) => s + p.temperatureC, 0) / validos.length;
+  const ventoMedioKmh = validos.reduce((s, p) => s + (p.windSpeedKmh ?? 0), 0) / validos.length;
+  const anomalias = detectarAnomalias(validos).length;
+  const qualidade = qualidadeDados(validos).nota;
+  let hist: Array<{ t: number; tempMedia: number }> = [];
+  try { hist = JSON.parse(localStorage.getItem("rua-globo-ml-v1") ?? "[]"); } catch { hist = []; }
+  const agora = Date.now();
+  if (!hist.length || agora - hist[hist.length - 1].t > 10 * 60 * 1000) { hist = [...hist.slice(-47), { t: agora, tempMedia }]; try { localStorage.setItem("rua-globo-ml-v1", JSON.stringify(hist)); } catch { /* ok */ } }
+  const mediaAprendida = hist.reduce((s, h) => s + h.tempMedia, 0) / hist.length;
+  const tendenciaC = Number((tempMedia - mediaAprendida).toFixed(2));
+  const risco = Math.min(100, Math.round(anomalias * 6 + Math.max(0, tendenciaC) * 10 + (100 - qualidade) * 0.3));
+  return { amostras: hist.length, tempMedia: Number(tempMedia.toFixed(1)), ventoMedioKmh: Number(ventoMedioKmh.toFixed(0)), anomalias, qualidade, tendenciaC, risco, rotulo: risco >= 60 ? "atenção alta" : risco >= 30 ? "monitorar" : "estável", atualizadoEm: new Date().toISOString() };
+}
