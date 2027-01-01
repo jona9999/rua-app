@@ -12,7 +12,7 @@ const TOKEN = process.env.TURSO_AUTH_TOKEN || "";
 const DB_PATH = path.join(process.cwd(), "rua_cidade.db");
 function host() { return URL_T.replace(/^libsql:\/\//, "https://"); }
 async function pipeline(requests: any[]) {
-  const r = await fetch(host() + "/v2/pipeline", { method: "POST", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ requests }) });
+  const r = await fetch(host() + "/v2/pipeline", { method: "POST", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ requests }), signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error("turso " + r.status);
   return r.json();
 }

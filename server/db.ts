@@ -269,11 +269,11 @@ function initDb(): Database.Database {
     ins.run("Souto Soares", "saude", "secretariasaude@soutosoares.ba.gov.br", "https://www.soutosoares.ba.gov.br", "Diário Oficial do Município — Fundo Municipal de Saúde (soutosoares.ba.gov.br)");
     ins.run("Souto Soares", "camara", "camarasoutosoares@hotmail.com", "https://www.cmsoutosoares.ba.gov.br", "Timbre oficial da Câmara Municipal no Diário Oficial (cmsoutosoares.ba.gov.br)");
   } catch {}
-  setInterval(() => { try { salvarNoTurso(() => instance.serialize()); } catch {} }, 20000); (globalThis as any).__ruaSalvar = () => { try { salvarNoTurso(() => instance.serialize()); } catch {} };
-  setTimeout(() => { try { salvarNoTurso(() => instance.serialize()); } catch {} }, 15000);
+  // ANTI-502: antes eram DOIS intervalos de 20s serializando o banco inteiro
+  // (CPU/memória à toa no free). Escrita já dispara backup imediato; o
+  // periódico é só rede de segurança a cada 5 min.
+  setInterval(() => { try { salvarNoTurso(() => instance.serialize()); } catch {} }, 300000); (globalThis as any).__ruaSalvar = () => { try { salvarNoTurso(() => instance.serialize()); } catch {} };
   log("🚀 RUA Sistema: Online e Protegido. (Self-Healing DB ativo)", "db");
-  setInterval(() => { try { salvarNoTurso(() => instance.serialize()); } catch {} }, 20000); (globalThis as any).__ruaSalvar = () => { try { salvarNoTurso(() => instance.serialize()); } catch {} };
-  setTimeout(() => { try { salvarNoTurso(() => instance.serialize()); } catch {} }, 15000);
   return instance;
 }
 

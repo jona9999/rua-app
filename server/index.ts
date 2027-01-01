@@ -24,6 +24,20 @@ app.use((_req, res, next) => {
   next();
 });
 const httpServer = createServer(app);
+// ANTI-502 (Jon 01/01): abrir a porta ANTES de restaurar o Turso/registrar rotas.
+// Antes, listen() só vinha depois do restore: no acordar do Render free a porta
+// ficava fechada e o gateway devolvia 502. Agora quem chega cedo vê a página
+// "acordando" com recarregamento automático, nunca 502 nosso.
+let pronto = false;
+app.use((req, res, next) => {
+  if (pronto) return next();
+  if (req.path === "/api/health") return res.json({ ok: true, servico: "R.U.A.", acordando: true, hora: new Date().toISOString() });
+  res.setHeader("Retry-After", "3");
+  if (req.path.startsWith("/api/")) return res.status(503).json({ message: "R.U.A. acordando, tente de novo em instantes", acordando: true });
+  return res.status(200).type("html").send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="3"><title>R.U.A. — acordando</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#040b1a;color:#dff6ff;font-family:system-ui,sans-serif;text-align:center;padding:24px}h1{color:#22d3ee;letter-spacing:.15em}p{color:#9fc7dd}.ponto{display:inline-block;width:12px;height:12px;border-radius:50%;background:#f97316;animation:p 1s infinite alternate}@keyframes p{from{opacity:.3;transform:scale(.8)}to{opacity:1;transform:scale(1.2)}}</style></head><body><main><div class="ponto"></div><h1>R.U.A.</h1><p>Rede Urbana de Ação acordando…<br>esta página recarrega sozinha em segundos.</p></main></body></html>`);
+});
+process.on("unhandledRejection", (e) => console.error("[anti-502] rejeição não tratada (servidor segue):", e));
+process.on("uncaughtException", (e) => console.error("[anti-502] exceção não tratada (servidor segue):", e));
 
 declare module "http" {
   interface IncomingMessage {
@@ -80,6 +94,8 @@ app.use((req, res, next) => {
   next();
 });
 
+const port = parseInt(process.env.PORT || "5000", 10);
+httpServer.listen({ port, host: "0.0.0.0" }, () => log(`serving on port ${port} (acordando)`));
 (async () => {
   await restaurarDoTurso();
   await registerRoutes(httpServer, app);
@@ -107,18 +123,6 @@ app.use((req, res, next) => {
     await setupVite(httpServer, app);
   }
 
-  // ALWAYS serve the app on the port specified in the environment variable PORT
-  // Other ports are firewalled. Default to 5000 if not specified.
-  // this serves both the API and the client.
-  // It is the only port that is not firewalled.
-  const port = parseInt(process.env.PORT || "5000", 10);
-  httpServer.listen(
-    {
-      port,
-      host: "0.0.0.0",
-    },
-    () => {
-      log(`serving on port ${port}`);
-    },
-  );
-})();
+  pronto = true;
+  log("R.U.A. pronto (boot completo)");
+})().catch((e) => { console.error("[anti-502] falha no boot, liberando mesmo assim:", e); pronto = true; });
