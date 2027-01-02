@@ -209,15 +209,17 @@ function montarBriefing(sinais: Sinal[], filtro: string | null, senhor: boolean)
 }
 
 async function globoAgora(): Promise<string> {
-  const [clima, hazards, enso] = await Promise.allSettled([
+  const [clima, hazards, enso, mundo] = await Promise.allSettled([
     fetch(`https://api.open-meteo.com/v1/gfs?latitude=${BASE.lat}&longitude=${BASE.lng}&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,wind_direction_10m&timezone=GMT`).then((r) => r.json()),
     fetch("/api/global-hazards").then((r) => r.json()),
     fetch("/api/enso").then((r) => r.json()),
+    fetch("/api/mundo/status").then((r) => r.json()),
   ]);
   const linhas = ["**Globo agora** — temperatura, vento, movimento e tudo que está marcado:"];
   if (clima.status === "fulfilled" && clima.value?.current) { const c = clima.value.current; linhas.push(`Em **${BASE.nome}**: temperatura do ar **${c.temperature_2m.toFixed(1)}°C**, sensação **${c.apparent_temperature.toFixed(1)}°C**, vento **${c.wind_speed_10m.toFixed(0)} km/h**, rajadas de **${(c.wind_gusts_10m ?? 0).toFixed(0)} km/h**, direção **${(c.wind_direction_10m ?? 0).toFixed(0)}°** (GFS, ${String(c.time).slice(11, 16)} UTC).`); }
   if (hazards.status === "fulfilled") { const ev = hazards.value?.events ?? []; const graves = ev.filter((e: any) => e.alertLevel === "Red" || e.alertLevel === "Orange"); linhas.push(`**${ev.length} desastres oficiais** marcados no globo (${graves.length} em alerta laranja/vermelho)${graves[0] ? `, o mais grave: ${graves[0].name} (${graves[0].source})` : ""}. Cada um com animação no local exato.`); }
   if (enso.status === "fulfilled" && enso.value) linhas.push(`**El Niño/La Niña**: índice ONI **${enso.value.anomalyC >= 0 ? "+" : ""}${Number(enso.value.anomalyC).toFixed(2)}°C** em ${enso.value.period} (NOAA CPC, mensal) — a faixa do Pacífico no globo segue esse dado real.`);
+  if (mundo.status === "fulfilled" && mundo.value?.contagens) { const c = mundo.value.contagens; linhas.push(`**Agente Mundo ao vivo**: ${c.total ?? 0} acontecimentos atualizados sozinhos a cada ${mundo.value.cicloMinutos ?? 5} min — ${c.desastre ?? 0} desastres, ${c.guerra ?? 0} guerras/conflitos, ${c.fome ?? 0} fome, ${c.vulnerabilidade ?? 0} vulnerabilidades sociais, ${c.humanitario ?? 0} crises humanitárias, no feed e no globo, sempre com fonte e hora. Notícia não é alerta oficial nem dado sigiloso.`); }
   linhas.push("**Risco de guerra** marcado: Ucrânia, Gaza, Sudão, Mianmar, Estreito de Taiwan, Mar do Sul da China e Cuba (zonas públicas monitoradas, não rastreio ao vivo).");
   linhas.push("No globo o senhor pode marcar só **calor, chuva ou tempestades**, ajustar a **sensibilidade**, mover pelas setas e abrir em **tela cheia** — tudo dentro do globo.");
   return linhas.join("\n\n");

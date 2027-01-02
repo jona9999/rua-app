@@ -15,7 +15,7 @@ import { useCallback, useEffect, useState } from "react";
  * - Pode ser pausada (para de aprender/gravar) ou apagada a qualquer momento.
  */
 
-export type CategoriaFeed = "infraestrutura" | "desastres" | "clima" | "politica" | "comunidade";
+export type CategoriaFeed = "infraestrutura" | "desastres" | "clima" | "politica" | "comunidade" | "mundo";
 export type EscopoLocal = "perto" | "bairro" | "cidade" | "estado" | "brasil" | "mundo";
 export type CanalNotificacao = "app" | "site" | "whatsapp-futuro";
 export type SeveridadeMinima = "normal" | "medium" | "high" | "critical";

@@ -614,7 +614,7 @@ const CesiumGlobeCanvas = forwardRef<CesiumGlobeHandle, Props>(function CesiumGl
     const FEED_ESTILO: Record<string, { cor: string; icone: string }> = {
       infraestrutura: { cor: "#fb923c", icone: "◆" }, desastres: { cor: "#ef4444", icone: "▲" },
       clima: { cor: "#22d3ee", icone: "●" }, politica: { cor: "#a78bfa", icone: "■" },
-      comunidade: { cor: "#4ade80", icone: "⬢" }, noticias: { cor: "#facc15", icone: "✦" },
+      comunidade: { cor: "#4ade80", icone: "⬢" }, noticias: { cor: "#facc15", icone: "✦" }, mundo: { cor: "#f59e0b", icone: "✚" },
     };
     (props.feedMarkers ?? []).forEach((m) => {
       const estilo = FEED_ESTILO[m.categoria] ?? FEED_ESTILO.noticias;

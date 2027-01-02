@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Bell, BellOff, Bookmark, BookmarkCheck, Brain, Building2, Check, CloudSun,
   Download, Eye, EyeOff, Landmark, MapPin, Pause, Play, Siren, Trash2,
-  Users, Wrench, X,
+  Users, Wrench, X, Globe2,
 } from "lucide-react";
 import BottomNav from "@/components/BottomNav";
 import ClimaLocal from "@/components/ClimaLocalMuse";
@@ -50,6 +50,7 @@ const CATEGORIAS: { id: CategoriaFeed | "tudo"; rotulo: string; icon: typeof Wre
   { id: "clima", rotulo: "Clima", icon: CloudSun, classe: "cat-clima" },
   { id: "politica", rotulo: "Política", icon: Landmark, classe: "cat-politica" },
   { id: "comunidade", rotulo: "Comunidade", icon: Users, classe: "cat-comunidade" },
+  { id: "mundo", rotulo: "Mundo ao vivo", icon: Globe2, classe: "cat-mundo" },
 ];
 
 const ROTULO_CATEGORIA: Record<ItemFeed["categoria"], string> = {
@@ -58,6 +59,7 @@ const ROTULO_CATEGORIA: Record<ItemFeed["categoria"], string> = {
   clima: "Clima",
   politica: "Política",
   comunidade: "Comunidade",
+  mundo: "Mundo ao vivo",
   noticias: "Notícia externa",
 };
 
@@ -103,6 +105,7 @@ function classificar(item: FeedItem): ItemFeed {
   if (item.kind === "weather") categoria = "clima";
   else if (item.kind === "official") categoria = "desastres";
   else if (item.kind === "local") categoria = "infraestrutura";
+  else if (String((item as any).sourceType ?? "").startsWith("mundo_")) categoria = "mundo";
   else if (item.kind === "news" && PALAVRAS_POLITICA.test(`${item.title} ${item.message}`)) categoria = "politica";
   return {
     id: item.id, categoria, titulo: item.title, mensagem: item.message,
@@ -188,7 +191,8 @@ export default function Feed() {
 
   const localSalvo = (() => { try { return JSON.parse(localStorage.getItem("rua-local-feed") ?? "null"); } catch { return null; } })();
   const feedUrl = localSalvo ? `/api/feed?lat=${localSalvo.lat}&lng=${localSalvo.lng}&name=${encodeURIComponent(localSalvo.nome ?? "Seu local")}` : "/api/feed";
-  const { data: feed, isLoading, isError } = useQuery<{ items: FeedItem[] }>({ queryKey: [feedUrl] });
+  const { data: feed, isLoading, isError } = useQuery<{ items: FeedItem[] }>({ queryKey: [feedUrl], refetchInterval: 5 * 60 * 1000 });
+  const { data: mundo } = useQuery<any>({ queryKey: ["/api/mundo/status"], refetchInterval: 5 * 60 * 1000, retry: 1 });
   const { data: posts } = useQuery<PostDenuncia[]>({ queryKey: ["/api/posts"] });
   const { data: hazards, isLoading: hazardsLoading, isError: hazardsError, refetch: refetchHazards } = useQuery<{ events: Array<any>; updatedAt?: string; sources?: string[] }>({ queryKey: ["/api/global-hazards"], refetchInterval: 5 * 60 * 1000, retry: 2 });
 
@@ -239,7 +243,7 @@ export default function Feed() {
       .filter((i) => NIVEL_PESO[i.nivel] >= nivelMin || i.nivel === "critical")
       .filter((i) => {
         // Desastres oficiais são do mundo: alcance local não pode escondê-los
-        if (i.categoria === "desastres") return true;
+        if (i.categoria === "desastres" || i.categoria === "mundo") return true; // mundo não some por alcance local
         if (memoria.escopo === "mundo" || i.lat == null || i.lng == null) return true;
         const d = distanciaKm(BASE.lat, BASE.lng, i.lat, i.lng);
         const limite = { perto: memoria.raioKm, bairro: 5, cidade: 30, estado: 900, brasil: 4500, mundo: Infinity }[memoria.escopo];
@@ -282,6 +286,14 @@ export default function Feed() {
       </header>
 
       {(aba==="clima"||aba==="tudo") && <ClimaLocal />}
+      {(aba==="mundo"||aba==="tudo") && mundo && (
+        <section className="fd-mundo" aria-label="Agente Mundo ao vivo">
+          <b>🌍 Agente Mundo ao vivo</b>
+          <span>{mundo.contagens?.total ?? 0} acontecimentos · {mundo.contagens?.desastre ?? 0} desastres · {mundo.contagens?.guerra ?? 0} guerras · {mundo.contagens?.fome ?? 0} fome · {mundo.contagens?.vulnerabilidade ?? 0} vulnerabilidades · {mundo.contagens?.humanitario ?? 0} humanitário</span>
+          <small>Atualiza sozinho a cada {mundo.cicloMinutos} min de fontes públicas reais (GDACS/USGS/NOAA, GDELT, notícias com fonte original, Banco Mundial) e manda pro feed e pro globo. Último ciclo {new Date(mundo.atualizadoEm).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}{mundo.agente?.novosNoUltimoCiclo ? ` · ${mundo.agente.novosNoUltimoCiclo} novos` : ""}. Notícia não é alerta oficial.</small>
+          <button onClick={() => escolherAba("mundo")}>Ver acontecimentos do mundo →</button>
+        </section>
+      )}
       <nav className="fd-tabs" aria-label="Categorias do feed">
         {CATEGORIAS.map(({ id, rotulo, icon: Icon, classe }) => (
           <button
@@ -549,6 +561,9 @@ const css = `
 .fd-tab.cat-infra.on{background:linear-gradient(90deg,#fbbf24,#f59e0b);box-shadow:0 0 24px rgba(251,191,36,.55)}
 .fd-tab.cat-desastre.on{background:linear-gradient(90deg,#fb7185,#f97316);box-shadow:0 0 24px rgba(249,115,22,.55)}
 .fd-tab.cat-clima.on{background:linear-gradient(90deg,#38bdf8,#2563eb);color:#eff6ff;box-shadow:0 0 24px rgba(56,189,248,.55)}
+.fd-tab.cat-mundo.on{background:linear-gradient(90deg,#f59e0b,#dc2626);color:#fff7ed;box-shadow:0 0 24px rgba(245,158,11,.55)}
+.fd-mundo{display:grid;gap:6px;margin:10px 0;padding:14px;border:1px solid rgba(245,158,11,.55);border-radius:14px;background:linear-gradient(135deg,rgba(69,26,3,.92),rgba(2,20,36,.95));color:#e0f2fe}.fd-mundo b{color:#fbbf24;font-size:18px}.fd-mundo span{font-weight:700}.fd-mundo small{color:#bae6fd;line-height:1.45}.fd-mundo button{justify-self:start;min-height:44px;padding:0 16px;border:1px solid #f59e0b;border-radius:10px;background:rgba(245,158,11,.16);color:#fde68a;font-weight:800}
+.fd-card.cat-mundo{--cat:#f59e0b}
 .fd-tab.cat-politica.on{background:linear-gradient(90deg,#a78bfa,#7c3aed);color:#f5f3ff;box-shadow:0 0 24px rgba(167,139,250,.55)}
 .fd-tab.cat-comunidade.on{background:linear-gradient(90deg,#2dd4bf,#0d9488);box-shadow:0 0 24px rgba(20,184,166,.55)}
 .fd-controls{max-width:880px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px;align-items:end;

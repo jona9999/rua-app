@@ -21,6 +21,7 @@ import { fetchGlobalVulnerabilities } from "./global-vulnerabilities";
 import { fetchClimateOutlook } from "./climate-outlook";
 import { fetchMarine } from "./marine";
 import { fetchAgroClima } from "./agro";
+import { atualizarMundo, iniciarAgenteMundo, mundoFeedItems, buscarMundoRag, MUNDO_SAAS } from "./mundo";
 import { registerSocialRoutes } from "./social-routes";
 import { exigirLogin } from "./auth";
 import { getDb } from "./db";
@@ -206,6 +207,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   pollWeather();
   setInterval(pollWeather, WEATHER_POLL_MS);
   startBots(io);
+  iniciarAgenteMundo((evento, dados) => io.emit(evento, dados)); // Agente Mundo: ciclo 5min, empurra feed/globo (Jon 02/01)
 
   app.get("/api/enso", async (_req, res) => {
     try {
@@ -273,6 +275,31 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       res.status(503).json({ error: "Indicadores globais do Banco Mundial temporariamente indisponíveis" });
     }
   });
+
+  // ── Agente Mundo + RAG + serviço (SaaS interno) — Jon 02/01 ──
+  app.get("/api/mundo", async (_req, res) => {
+    try { res.setHeader("Cache-Control", "public, max-age=120"); res.json(await atualizarMundo()); }
+    catch { res.status(503).json({ error: "Agente Mundo temporariamente indisponível" }); }
+  });
+  app.get("/api/mundo/status", async (_req, res) => {
+    try { const d = await atualizarMundo(); res.json({ atualizadoEm: d.atualizadoEm, proximoCicloEm: d.proximoCicloEm, cicloMinutos: d.cicloMinutos, agente: d.agente, contagens: d.contagens, fontes: d.fontes }); }
+    catch { res.status(503).json({ error: "Agente Mundo temporariamente indisponível" }); }
+  });
+  app.get("/api/mundo/eventos", async (req, res) => {
+    try {
+      const d = await atualizarMundo();
+      const categoria = typeof req.query.categoria === "string" ? req.query.categoria : "";
+      const nivel = typeof req.query.nivel === "string" ? req.query.nivel : "";
+      const limite = Math.min(200, Math.max(1, Number(req.query.limite) || 50));
+      const eventos = d.eventos.filter((e) => (!categoria || e.categoria === categoria) && (!nivel || e.nivel === nivel)).slice(0, limite);
+      res.json({ atualizadoEm: d.atualizadoEm, total: eventos.length, eventos });
+    } catch { res.status(503).json({ error: "Agente Mundo temporariamente indisponível" }); }
+  });
+  app.post("/api/mundo/rag", exigirLogin, async (req, res) => {
+    await atualizarMundo().catch(() => null);
+    res.json({ resultados: buscarMundoRag(String((req as any).body?.pergunta ?? "")), aviso: "Citações dos acontecimentos atuais com fonte e hora; notícia não é alerta oficial." });
+  });
+  app.get("/api/mundo/saas", (_req, res) => res.json(MUNDO_SAAS));
 
   const globalWeatherTimer = setInterval(async () => {
     try {
@@ -474,11 +501,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const latQ = Number(req.query.lat), lngQ = Number(req.query.lng);
       const climaLocal = Number.isFinite(latQ) && Number.isFinite(lngQ) && Math.abs(latQ) <= 90 && Math.abs(lngQ) <= 180
         ? await fetchWeather({ lat: latQ, lng: lngQ, name: typeof req.query.name === "string" ? req.query.name.slice(0, 80) : "Seu local" }).catch(() => null) : null;
-      const [socialPosts, botAlerts, globalGrid, globalHazards] = await Promise.all([
+      const [socialPosts, botAlerts, globalGrid, globalHazards, mundo] = await Promise.all([
         storage.getSocialPosts(grupo),
         storage.getBotAlerts(50),
         fetchGlobalWeather().catch(() => null),
         fetchGlobalHazards().catch(() => null),
+        atualizarMundo().catch(() => null),
       ]);
       const publicacoes = (getDb().prepare(
         `SELECT p.*, u.username, u.handle, u.avatar_url FROM publicacoes p JOIN users u ON u.id = p.user_id
@@ -494,6 +522,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         ...weatherForecastFeedItems(climaLocal ?? lastWeather),
         ...globalHeatForecastFeedItems(globalGrid),
         ...globalHazardFeedItems(globalHazards),
+        ...(mundo ? mundoFeedItems(mundo) : []),
       ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       res.json({
         items,

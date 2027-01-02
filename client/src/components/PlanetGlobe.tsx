@@ -311,10 +311,10 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
   const focoAnterior = useRef<{ lat: number; lng: number } | null>(null);
   const [animDesastres, setAnimDesastres] = useState(() => localStorage.getItem("rua-anim-desastres") !== "0");
   // Marcações do globo: Todas / Nenhuma / cada categoria, preferência salva no aparelho
-  type Camada = "temperatura" | "desastres" | "guerra" | "locais" | "feed" | "clima" | "politica";
+  type Camada = "temperatura" | "desastres" | "guerra" | "locais" | "feed" | "clima" | "politica" | "mundo";
   const [camadas, setCamadas] = useState<Record<Camada, boolean>>(() => {
-    try { return { temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true, ...JSON.parse(localStorage.getItem("rua-camadas-globo-v2") ?? "{}") }; }
-    catch { return { temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true }; }
+    try { return { temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true, mundo: true, ...JSON.parse(localStorage.getItem("rua-camadas-globo-v2") ?? "{}") }; }
+    catch { return { temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true, mundo: true }; }
   });
   const salvarCamadas = (novo: Record<Camada, boolean>) => { setCamadas(novo); try { localStorage.setItem("rua-camadas-globo-v2", JSON.stringify(novo)); } catch { /* ok */ } };
   const [selectedPoint, setSelectedPoint] = useState<GlobalWeatherPoint | null>(null);
@@ -356,6 +356,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
       else if (item.kind === "weather") categoria = "clima";
       else if (item.kind === "official") categoria = "desastres";
       else if (item.kind === "local") categoria = "infraestrutura";
+      else if (String(item.sourceType ?? "").startsWith("mundo_")) categoria = "mundo";
       else if (item.kind === "news" && /prefeitura|c[âa]mara|vereador|prefeito|governo|guerra|brics/i.test(`${titulo} ${mensagem}`)) categoria = "politica";
       const chave = `${categoria}:${titulo.toLowerCase().slice(0, 70)}:${item.lat.toFixed(2)},${item.lng.toFixed(2)}`;
       if (vistos.has(chave)) continue; vistos.add(chave);
@@ -371,7 +372,7 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
   const feedSemLocal = useMemo(() => (feedItems as any[]).filter((i) => i.lat == null || i.lng == null).length, [feedItems]);
   // useMemo obrigatório: array novo a cada render (relógio 1s) reconstruía o globo = piscar.
   const feedMarkersVisiveis = useMemo(() => feedMarkers.filter((m) =>
-    m.categoria === "clima" ? camadas.clima : m.categoria === "politica" ? camadas.politica : camadas.feed), [feedMarkers, camadas]);
+    m.categoria === "clima" ? camadas.clima : m.categoria === "politica" ? camadas.politica : m.categoria === "mundo" ? camadas.mundo : camadas.feed), [feedMarkers, camadas]);
   // Foco inicial: Souto Soares, BA (cidade-base do projeto), não 8°N 0°E.
   const [focus, setFocus] = useState({ lat: -12.09, lng: -41.64 });
   const [altitude, setAltitude] = useState(1.05);
@@ -611,10 +612,10 @@ export default function PlanetGlobe({ posts, feedItems = [], grid, hazards, haza
       {paineis.marcacoes && <div className="planet-camadas" role="group" aria-label="Marcações do globo">
         <span>MARCAÇÕES:</span><button aria-pressed={statsNerd} className={statsNerd?"ativa":""} onClick={()=>{const v=!statsNerd;setStatsNerd(v);localStorage.setItem("rua-stats-nerd",v?"1":"0");}}>Estatísticas pra nerds</button>
         <button aria-pressed={animDesastres} className={animDesastres ? "ativa" : ""} onClick={() => { const v = !animDesastres; setAnimDesastres(v); localStorage.setItem("rua-anim-desastres", v ? "1" : "0"); }}>Animação dos desastres</button>
-        <button onClick={() => salvarCamadas({ temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true })}>Todas</button>
-        <button onClick={() => salvarCamadas({ temperatura: false, desastres: false, guerra: false, locais: false, feed: false, clima: false, politica: false })}>Nenhuma</button>
+        <button onClick={() => salvarCamadas({ temperatura: true, desastres: true, guerra: true, locais: true, feed: true, clima: true, politica: true, mundo: true })}>Todas</button>
+        <button onClick={() => salvarCamadas({ temperatura: false, desastres: false, guerra: false, locais: false, feed: false, clima: false, politica: false, mundo: false })}>Nenhuma</button>
         <button aria-pressed={ensoEnabled} className={ensoEnabled ? "ativa" : ""} onClick={() => setEnsoEnabled((v) => !v)}>El Niño / La Niña</button>
-        {([["temperatura", "Temperatura"], ["desastres", "Desastres"], ["guerra", "Risco de guerra"], ["locais", "Locais (continentes/países/cidades)"], ["feed", "Feed/denúncias"], ["clima", "Clima"], ["politica", "Política"]] as const).map(([id, rotulo]) => (
+        {([["temperatura", "Temperatura"], ["desastres", "Desastres"], ["guerra", "Risco de guerra"], ["locais", "Locais (continentes/países/cidades)"], ["feed", "Feed/denúncias"], ["clima", "Clima"], ["politica", "Política"], ["mundo", "Mundo ao vivo (guerras/fome/crises)"]] as const).map(([id, rotulo]) => (
           <button key={id} aria-pressed={camadas[id]} className={camadas[id] ? "ativa" : ""} onClick={() => salvarCamadas({ ...camadas, [id]: !camadas[id] })}>{rotulo}</button>
         ))}
       </div>}

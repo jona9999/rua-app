@@ -143,6 +143,7 @@ export default function Home() {
       queryClient.invalidateQueries({ queryKey: ["/api/feed"] });
     });
     socket.on("novo_social_post", () => queryClient.invalidateQueries({ queryKey: ["/api/feed"] }));
+    socket.on("mundo_update", () => { setLastSync("agora"); queryClient.invalidateQueries({ queryKey: ["/api/feed"] }); queryClient.invalidateQueries({ queryKey: ["/api/global-hazards"] }); queryClient.invalidateQueries({ queryKey: ["/api/global-vulnerabilities"] }); });
     socket.on("clima_update", () => {
       setLastSync("agora");
       queryClient.invalidateQueries({ queryKey: [weatherUrl] });
@@ -187,6 +188,7 @@ export default function Home() {
       socket.off("analise_sinais");
       socket.off("novo_alerta_bot");
       socket.off("novo_social_post");
+      socket.off("mundo_update");
       socket.off("clima_update");
       socket.off("global_weather_update");
       socket.off("global_hazards_update");

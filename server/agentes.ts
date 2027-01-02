@@ -11,6 +11,7 @@
 // MCP: endpoint JSON-RPC com tools/list e tools/call.
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
+import { buscarMundoRag } from "./mundo";
 
 const DOCS = ["ERROS-APRENDIDOS.md", "SEGURANCA.md", "RELATORIO.md", "README-DEPLOY.md"];
 let indice: { doc: string; trecho: string }[] | null = null;
@@ -48,17 +49,20 @@ export const AGENTES = [
   { id: "triagem-bugs", nome: "Agente Triagem de Bugs", funcao: "Lê relatos, cruza com erros aprendidos (RAG) e sugere a correção sem repetir erro antigo." },
   { id: "moderacao", nome: "Agente Moderação", funcao: "Sinaliza conteúdo forte/inapropriado pra revisão humana do admin." },
   { id: "memoria", nome: "Agente Memória", funcao: "Registra cada erro corrigido no self-healing pra nunca repetir." },
+  { id: "mundo", nome: "Agente Mundo", funcao: "Atualiza sozinho a cada 5 min desastres, guerras, fome, vulnerabilidades e crises de fontes públicas reais (GDACS/USGS/NOAA, GDELT, notícias com fonte original, Banco Mundial) e entrega pro feed, globo e JARVIS. RAG próprio com citação em /api/mundo/rag; serviço/API em /api/mundo/saas." },
 ];
 
 export const MCP_TOOLS = [
   { name: "rag_buscar", description: "Busca na memória do projeto (erros aprendidos, segurança, relatório)", inputSchema: { type: "object", properties: { pergunta: { type: "string" } }, required: ["pergunta"] } },
   { name: "agentes_listar", description: "Lista os agentes da R.U.A.", inputSchema: { type: "object", properties: {} } },
+  { name: "mundo_buscar", description: "Busca nos acontecimentos mundiais atuais do Agente Mundo (desastres, guerras, fome, vulnerabilidades) com fonte e hora", inputSchema: { type: "object", properties: { pergunta: { type: "string" } }, required: ["pergunta"] } },
   { name: "erros_aprendidos", description: "Lista erros que o sistema já aprendeu a não repetir", inputSchema: { type: "object", properties: {} } },
 ];
 
 export function mcpCall(nome: string, args: any) {
   if (nome === "rag_buscar") return buscarRag(String(args?.pergunta ?? ""));
   if (nome === "agentes_listar") return AGENTES;
+  if (nome === "mundo_buscar") return buscarMundoRag(String(args?.pergunta ?? ""));
   if (nome === "erros_aprendidos") return buscarRag("erro tela preta globo build limite", 10);
   throw new Error("Ferramenta desconhecida");
 }
