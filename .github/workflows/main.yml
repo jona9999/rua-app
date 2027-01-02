@@ -1,0 +1,10 @@
+name: R.U.A. monitor de saúde
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  saude:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -s -m 60 https://rua-x9z2.onrender.com/api/health
