@@ -28,6 +28,7 @@ import JarvisAssistant from "@/components/JarvisAssistant";
 import ReportarBug from "@/pages/ReportarBug";
 import RiscoGuerras from "@/pages/RiscoGuerras";
 import Configuracoes from "@/pages/Configuracoes";
+import Oportunidades from "@/pages/Oportunidades";
 import TutorialEAcessibilidade from "@/components/AcessibilidadeTutorial";
 
 function Router() {
@@ -56,6 +57,7 @@ function Router() {
       <Route path="/reportar-bug" component={ReportarBug} />
       <Route path="/risco-guerras" component={RiscoGuerras} />
       <Route path="/configuracoes" component={Configuracoes} />
+      <Route path="/oportunidades" component={Oportunidades} />
       <Route>
         <div className="flex items-center justify-center min-h-screen text-muted-foreground">
           <p>Página não encontrada</p>

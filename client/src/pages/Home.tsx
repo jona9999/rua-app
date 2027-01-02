@@ -253,6 +253,7 @@ export default function Home() {
           <a href="/feed"><span aria-hidden="true"><Newspaper /></span><b>Feed</b><small>Alertas e postagens</small></a>
           <a href="/denuncias"><span aria-hidden="true"><Pin /></span><b>Denúncias</b><small>Problema da cidade → órgão certo</small></a>
           <a href="/batepapo"><span aria-hidden="true"><MessageSquareText /></span><b>Bate-papo</b><small>Conversas e grupos</small></a>
+          <a href="/oportunidades"><span aria-hidden="true"><Users /></span><b>Oportunidades</b><small>Contratante, profissional e comércio</small></a>
           <a href="/comunidades"><span aria-hidden="true"><Users /></span><b>Comunidades</b><small>Grupos do bairro e assuntos</small></a>
           <a href="/risco-guerras"><span aria-hidden="true"><Swords /></span><b>Risco de guerras</b><small>Zonas monitoradas e notícias</small></a>
           <button onClick={() => window.dispatchEvent(new CustomEvent("openTutorial"))}><span aria-hidden="true"><GraduationCap /></span><b>Tutorial</b><small>Aprenda a usar, passo a passo</small></button>

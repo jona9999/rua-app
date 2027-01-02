@@ -505,7 +505,9 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
       (SELECT COUNT(*) FROM mensagens msg WHERE msg.conversa_id = c.id AND msg.autor <> ?
         AND msg.created_at > COALESCE((SELECT lido_ate FROM chat_leituras WHERE conversa_id = c.id AND username = ?), '1970-01-01')) AS nao_lidas
       FROM conversas c JOIN conversa_membros m ON m.conversa_id = c.id WHERE m.username = ? ORDER BY c.created_at DESC`).all(req.usuario.username, req.usuario.username, req.usuario.username) as any[];
-    return res.json(rows.map((r) => ({ id: r.id, tipo: r.tipo, nome: r.nome, ultima: r.ultima, naoLidas: r.nao_lidas ?? 0, membros: (db().prepare("SELECT username FROM conversa_membros WHERE conversa_id = ?").all(r.id) as any[]).map((m) => m.username) })));
+    return res.json(rows.map((r) => { const membros = (db().prepare("SELECT m.username, u.ultimo_acesso FROM conversa_membros m LEFT JOIN users u ON u.username=m.username WHERE m.conversa_id = ?").all(r.id) as any[]);
+      const online = membros.filter((m) => m.username !== req.usuario.username && m.ultimo_acesso && Date.now() - new Date(m.ultimo_acesso.replace(' ', 'T') + 'Z').getTime() < 15*60*1000).map((m) => m.username);
+      return { id: r.id, tipo: r.tipo, nome: r.nome, ultima: r.ultima, naoLidas: r.nao_lidas ?? 0, membros: membros.map((m) => m.username), online }; }));
   });
   app.post("/api/chat/conversas", exigirLogin, (req: any, res: Response) => {
     const { tipo, nome, membros } = req.body ?? {};
@@ -532,6 +534,16 @@ export function registerSocialRoutes(app: Express, emitir: (evento: string, dado
     db().prepare("INSERT INTO mensagens (id, conversa_id, autor, texto) VALUES (?, ?, ?, ?)").run(id, req.params.id, req.usuario.username, texto);
     emitir("chat_mensagem", { conversaId: req.params.id });
     return res.json({ id });
+  });
+  app.delete("/api/chat/conversas/:id/mensagens/:msgId", exigirLogin, (req: any, res: Response) => {
+    const r = db().prepare("DELETE FROM mensagens WHERE id=? AND conversa_id=? AND autor=?").run(req.params.msgId, req.params.id, req.usuario.username);
+    if (!Number(r.changes)) return res.status(404).json({ error: "Mensagem não encontrada ou não é tua." });
+    return res.json({ ok: true });
+  });
+  app.post("/api/chat/conversas/:id/sair", exigirLogin, (req: any, res: Response) => {
+    if (!membroDe(req.params.id, req.usuario.username)) return res.status(403).json({ error: "Você não está nesta conversa." });
+    db().prepare("DELETE FROM conversa_membros WHERE conversa_id=? AND username=?").run(req.params.id, req.usuario.username);
+    return res.json({ ok: true });
   });
 
 

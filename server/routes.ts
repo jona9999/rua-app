@@ -23,6 +23,8 @@ import { fetchMarine } from "./marine";
 import { fetchAgroClima } from "./agro";
 import { atualizarMundo, iniciarAgenteMundo, mundoFeedItems, buscarMundoRag, MUNDO_SAAS } from "./mundo";
 import { registerSocialRoutes } from "./social-routes";
+import { registerOportunidades } from "./oportunidades";
+import { obterConexao, salvarConexao, aceitarConexao, revogarConexao, sincronizarFila, listarFila, entregaParaMuse } from "./muse-sync";
 import { exigirLogin } from "./auth";
 import { getDb } from "./db";
 
@@ -300,6 +302,32 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.json({ resultados: buscarMundoRag(String((req as any).body?.pergunta ?? "")), aviso: "Citações dos acontecimentos atuais com fonte e hora; notícia não é alerta oficial." });
   });
   app.get("/api/mundo/saas", (_req, res) => res.json(MUNDO_SAAS));
+
+  // ── Sincronização R.U.A. → Muse da pessoa (Jon 02/01) ──
+  // Aceite/opt-in no app; fila de alertas reais; o Muse da pessoa busca com
+  // token e entrega no canal escolhido. Sem aceite/API, nada é fingido.
+  app.get("/api/muse-sync", exigirLogin, (req, res) => res.json({ conexao: obterConexao((req as any).usuario.username), fila: listarFila((req as any).usuario.username) }));
+  app.post("/api/muse-sync", exigirLogin, (req, res) => res.json({ conexao: salvarConexao((req as any).usuario.username, req.body) }));
+  app.post("/api/muse-sync/aceitar", exigirLogin, async (req, res) => {
+    const r = aceitarConexao((req as any).usuario.username);
+    const sync = await sincronizarFila((req as any).usuario.username).catch(() => ({ novos: 0 }));
+    res.json({ ...r, novosNaFila: sync.novos, fila: listarFila((req as any).usuario.username) });
+  });
+  app.post("/api/muse-sync/revogar", exigirLogin, (req, res) => res.json({ conexao: revogarConexao((req as any).usuario.username) }));
+  app.post("/api/muse-sync/sincronizar", exigirLogin, async (req, res) => {
+    const sync = await sincronizarFila((req as any).usuario.username).catch(() => null);
+    if (!sync) return res.status(503).json({ error: "Fontes do mundo temporariamente indisponíveis" });
+    res.json({ ...sync, fila: listarFila((req as any).usuario.username) });
+  });
+  app.get("/api/muse-sync/entrega", (req, res) => {
+    const token = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+    const entrega = entregaParaMuse(token);
+    if (!entrega) return res.status(401).json({ error: "Token de sincronização inválido ou conexão revogada" });
+    res.json(entrega);
+  });
+  const museSyncTimer = setInterval(() => { sincronizarFila().catch(() => {}); }, 5 * 60 * 1000);
+  museSyncTimer.unref?.();
+  registerOportunidades(app);
 
   const globalWeatherTimer = setInterval(async () => {
     try {

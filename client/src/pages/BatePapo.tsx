@@ -9,7 +9,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import BottomNav from "@/components/BottomNav";
 
-interface Conversa { id: string; tipo: string; nome: string; membros: string[]; ultima: string | null; naoLidas?: number }
+interface Conversa { id: string; tipo: string; nome: string; membros: string[]; ultima: string | null; naoLidas?: number; online?: string[] }
 interface Mensagem { id: string; autor: string; texto: string; created_at: string }
 
 export default function BatePapo() {
@@ -20,6 +20,9 @@ export default function BatePapo() {
   const [membros, setMembros] = useState("");
   const [usuarioDm, setUsuarioDm] = useState("");
   const [erro, setErro] = useState("");
+  const [busca, setBusca] = useState("");
+  const [meuNome, setMeuNome] = useState("");
+  useState(() => { fetch("/api/me", { credentials: "include" }).then((r) => r.json()).then((u) => setMeuNome(u.username ?? "")).catch(() => {}); });
   const { data: conversas, isError } = useQuery<Conversa[]>({ queryKey: ["/api/chat/conversas"], refetchInterval: 8000 });
   const { data: mensagens } = useQuery<Mensagem[]>({ queryKey: [`/api/chat/conversas/${ativa}/mensagens`], enabled: !!ativa, refetchInterval: 4000 });
   const post = async (url: string, body: unknown) => {
@@ -46,16 +49,18 @@ export default function BatePapo() {
         <button disabled={!usuarioDm.trim()} onClick={() => criar.mutate({ tipo: "dm", membros: [usuarioDm.trim().replace(/^@/, "")] })}>Conversar</button>
       </section>
       <section className="bp-lista">
-        {(conversas ?? []).map((c) => (
+        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar conversa ou pessoa…" aria-label="Buscar conversa" />
+        {(conversas ?? []).filter((c) => !busca || (c.nome + c.membros.join(" ")).toLowerCase().includes(busca.toLowerCase())).map((c) => (
           <button key={c.id} className={ativa === c.id ? "ativa" : ""} onClick={() => setAtiva(c.id)}>
-            <b>{c.nome}{c.naoLidas ? ` (${c.naoLidas} não lida${c.naoLidas > 1 ? "s" : ""})` : ""}</b><small>{c.membros.join(", ")}{c.ultima ? ` · ${c.ultima}` : ""}</small>
+            <b>{c.online?.length ? "🟢 " : ""}{c.nome}{c.naoLidas ? ` (${c.naoLidas} não lida${c.naoLidas > 1 ? "s" : ""})` : ""}</b><small>{c.online?.length ? `online: ${c.online.join(", ")} · ` : ""}{c.membros.join(", ")}{c.ultima ? ` · ${c.ultima}` : ""}</small>
           </button>
         ))}
         {!conversas?.length && !isError && <p>Nenhuma conversa ainda — cria um grupo ou chama alguém pelo @.</p>}
       </section>
       {ativa && (
         <section className="bp-mensagens">
-          {(mensagens ?? []).map((m) => <p key={m.id}><b>@{m.autor}:</b> {m.texto}</p>)}
+          {(mensagens ?? []).map((m) => <p key={m.id}><b>@{m.autor}:</b> {m.texto} <small>{new Date(m.created_at.replace(" ", "T") + "Z").toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small>{m.autor === meuNome && <button aria-label="Apagar minha mensagem" onClick={async () => { await fetch(`/api/chat/conversas/${ativa}/mensagens/${m.id}`, { method: "DELETE", credentials: "include" }); qc.invalidateQueries({ queryKey: [`/api/chat/conversas/${ativa}/mensagens`] }); }}>apagar</button>}</p>)}
+          <button onClick={async () => { await fetch(`/api/chat/conversas/${ativa}/sair`, { method: "POST", credentials: "include" }); setAtiva(null); qc.invalidateQueries({ queryKey: ["/api/chat/conversas"] }); }}>Sair desta conversa</button>
           {!mensagens?.length && <p>Sem mensagens ainda. Manda a primeira.</p>}
           <div className="bp-enviar">
             <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Mensagem…" onKeyDown={(e) => e.key === "Enter" && texto.trim() && enviar.mutate()} />
