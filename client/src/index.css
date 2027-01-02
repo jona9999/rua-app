@@ -1721,24 +1721,3 @@ html.a11y-texto-simples body{letter-spacing:.01em;line-height:1.6}
 .globo-dentro-movimento button{width:40px!important;height:40px!important}
 .globo-sensibilidade{padding:4px 8px!important;font-size:11px!important}
 @media(max-width:760px){.nasa-telemetria{transform:scale(.68);max-width:46%}}
-
-/* NASA v3 (Jon 02/01): animações, painéis e botões nível centro de operações.
-   Feed continua sólido; tema claro preservado; reduzir movimento respeitado. */
-@keyframes rua-scan{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}
-@keyframes rua-orbit{to{transform:rotate(360deg)}}
-@keyframes rua-led{0%,100%{box-shadow:0 0 0 1px rgba(34,211,238,.35),0 0 14px rgba(34,211,238,.18)}50%{box-shadow:0 0 0 1px rgba(34,211,238,.75),0 0 26px rgba(34,211,238,.42)}}
-@keyframes rua-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-@keyframes rua-shimmer{to{background-position:200% 0}}
-body:not(.tema-claro) #root{position:relative;overflow-x:clip}
-body:not(.tema-claro) #root::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(1px 1px at 12% 22%,#a5f3fc 50%,transparent 51%),radial-gradient(1px 1px at 78% 14%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 62% 68%,#67e8f9 50%,transparent 51%),radial-gradient(1px 1px at 28% 84%,#fdba74 50%,transparent 51%),radial-gradient(1px 1px at 92% 46%,#fff 50%,transparent 51%);opacity:.55}
-body:not(.tema-claro) #root::after{content:"";position:fixed;left:0;right:0;top:0;height:90px;pointer-events:none;z-index:1;background:linear-gradient(180deg,transparent,rgba(34,211,238,.055),transparent);animation:rua-scan 11s linear infinite}
-body:not(.tema-claro) .ops-panel,body:not(.tema-claro) .planet-monitor,body:not(.tema-claro) .fd-card,body:not(.tema-claro) .com-card2,body:not(.tema-claro) .glass-card{position:relative;animation:rua-rise .55s ease both;border-image:linear-gradient(135deg,rgba(34,211,238,.85),rgba(34,211,238,.12) 38%,rgba(249,115,22,.55)) 1;box-shadow:0 18px 44px rgba(0,0,0,.38),inset 0 1px 0 rgba(165,243,252,.14)}
-body:not(.tema-claro) .planet-monitor{animation:rua-rise .55s ease both,rua-led 5s ease-in-out infinite}
-body:not(.tema-claro) button{transition:transform .16s ease,box-shadow .2s ease,background .2s ease,border-color .2s ease}
-body:not(.tema-claro) button:hover{transform:translateY(-1px);box-shadow:0 0 18px rgba(34,211,238,.35)}
-body:not(.tema-claro) button:active{transform:translateY(1px) scale(.985)}
-button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #22d3ee!important;outline-offset:2px}
-body:not(.tema-claro) .planet-kicker i,body:not(.tema-claro) .live-dot{animation:livePulse 1.4s infinite}
-body:not(.tema-claro) h1{background:linear-gradient(90deg,#a5f3fc,#22d3ee,#fdba74,#a5f3fc);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;animation:rua-shimmer 7s linear infinite}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}}
-html.reduzir-movimento *,html.reduzir-movimento *::before,html.reduzir-movimento *::after{animation:none!important;transition:none!important}
