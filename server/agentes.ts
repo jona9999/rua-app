@@ -33,15 +33,23 @@ function construirIndice() {
 export function buscarRag(pergunta: string, limite = 5) {
   const base = indice ?? construirIndice();
   const termos = pergunta.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\W+/).filter((t) => t.length > 3);
+  // RAG v3: TF-IDF leve + bônus de frase exata (estatística real, sem chave externa)
+  const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const frase = norm(pergunta).trim();
+  const df = new Map(termos.map((t) => [t, base.filter((i) => norm(i.trecho).includes(t)).length]));
   return base
     .map((item) => {
-      const alvo = item.trecho.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      const score = termos.reduce((s, t) => s + (alvo.includes(t) ? 1 : 0), 0);
-      return { ...item, score };
+      const alvo = norm(item.trecho);
+      const score = termos.reduce((s, t) => {
+        const tf = alvo.split(t).length - 1;
+        const idf = Math.log(1 + base.length / (1 + (df.get(t) ?? 0)));
+        return s + tf * idf;
+      }, frase.length > 8 && alvo.includes(frase) ? 3 : 0);
+      return { ...item, score: Math.round(score * 100) / 100 };
     })
     .filter((i) => i.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, limite);
+    .slice(0, Math.min(20, Math.max(1, limite)));
 }
 
 export const AGENTES = [

@@ -21,9 +21,28 @@ app.use((_req, res, next) => {
   res.setHeader("Permissions-Policy", "geolocation=(self), microphone=(self), camera=(self)");
   res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-site");
+  res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+  // CSP em modo relatório: mapeia violações sem quebrar Cesium/tiles/tradução.
+  res.setHeader("Content-Security-Policy-Report-Only", "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://translate.google.com https://translate.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; worker-src 'self' blob:; frame-src https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+  if (_req.path.startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
   next();
 });
 const httpServer = createServer(app);
+// Rate limit global por IP (segurança v3): generoso p/ uso real, barra abuso.
+const ruaHits = new Map<string, { n: number; reset: number }>();
+app.use("/api/", (req, res, next) => {
+  const agora = Date.now(); const ip = req.ip || "desconhecido";
+  const escrita = ["POST","PATCH","PUT","DELETE"].includes(req.method);
+  const chave = `${ip}:${escrita ? "w" : "r"}`; const limite = escrita ? 240 : 1200;
+  let h = ruaHits.get(chave);
+  if (!h || agora > h.reset) { h = { n: 0, reset: agora + 60_000 }; ruaHits.set(chave, h); }
+  if (ruaHits.size > 5000) ruaHits.forEach((v,k)=>{ if (agora > v.reset) ruaHits.delete(k); });
+  res.setHeader("X-RateLimit-Limit", String(limite));
+  res.setHeader("X-RateLimit-Remaining", String(Math.max(0, limite - ++h.n)));
+  if (h.n > limite) return res.status(429).json({ message: "Muitas requisições, tente em instantes" });
+  next();
+});
 // ANTI-502 (Jon 01/01): abrir a porta ANTES de restaurar o Turso/registrar rotas.
 // Antes, listen() só vinha depois do restore: no acordar do Render free a porta
 // ficava fechada e o gateway devolvia 502. Agora quem chega cedo vê a página
@@ -54,7 +73,7 @@ app.use(
   }),
 );
 
-app.use(express.urlencoded({ extended: false }));
+app.use(express.urlencoded({ extended: false, limit: "100kb" }));
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {

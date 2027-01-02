@@ -426,5 +426,11 @@ export const MUNDO_SAAS = {
     "POST /api/mundo/rag { pergunta } — busca com citação (login)",
     "Socket.IO: evento mundo_update a cada ciclo",
   ],
+  versao: "2.0",
+  planos: [
+    { nome: "Comunidade", preco: "grátis", estado: "ativo", inclui: "app, feed Mundo ao vivo, globo, alertas com fonte" },
+    { nome: "Prefeitura/organização", preco: "proposta (ainda não vendido)", estado: "proposta", inclui: "instalação, suporte, relatórios e API dedicada — só com contrato" },
+  ],
+  limites: "Fontes públicas com cache de 5 min; notícia não é alerta oficial; sem dado sigiloso.",
   honesto: "Hoje é serviço interno gratuito da R.U.A. com API de leitura. Cobrança, planos pagos e multi-tenant (várias organizações) ainda NÃO existem — entram só se o Jon decidir vender, com contrato e custo ditos antes.",
 };
